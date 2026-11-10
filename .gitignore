@@ -14,3 +14,6 @@ devenv.local.nix
 
 # Results of the alarm load test.
 alarm-load-*.json
+
+# The registry the image is pushed to
+deploy/registry.env
