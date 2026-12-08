@@ -3,7 +3,7 @@
 The Khorde Hub from the [khorde.io quickstart](https://khorde.io/docs/quickstart)
 ("Run the Hub locally"): `docker-compose.yaml` is the quickstart's compose
 file, unchanged, on the default ports (control plane `8085`, broker `4222`,
-identity provider `auth.localhost:9310`, Postgres `5432`, QuestDB `8812`).
+identity provider `auth.localhost:9310`, Postgres `5432`, QuestDB `9000`).
 The step-by-step setup is in the main [README](../README.md#with-a-khorde-hub).
 
 The image is the demo build, which stops working after about 2 hours (sign-in

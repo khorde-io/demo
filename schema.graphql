@@ -96,10 +96,19 @@ type ActiveAlarm {
 	"""
 	ackedBy: String
 	"""
+	The note entered with the ack, if any.
+	"""
+	ackNote: String
+	"""
 	Whether the owner is reachable. When false, this is its last known
 	state.
 	"""
 	originOnline: Boolean!
+	"""
+	The shelve in place, if any. Shelved alarms are only listed when asked
+	for with `includeShelved`.
+	"""
+	shelve: AlarmShelve
 }
 
 """
@@ -184,108 +193,68 @@ enum AlarmAckStatus {
 }
 
 """
-What one alarm journal row records.
+An alarm change, with the instance as it was right after it.
 """
-enum AlarmEventKind {
+type AlarmJournalEvent implements JournalEvent {
 	"""
-	The alarm became active.
-	"""
-	SET
-	"""
-	The alarm returned to normal.
-	"""
-	RESET
-	"""
-	An edge-only event occurred.
-	"""
-	EVENT
-	"""
-	An operator acknowledged the instance.
-	"""
-	ACK
-	"""
-	Events were lost: the source retention expired during an outage.
-	"""
-	GAP
-}
-
-input AlarmFilter {
-	timestamp: TimestampFilter!
-}
-
-type AlarmJournalConnection {
-	"""
-	Information to aid in pagination.
-	"""
-	pageInfo: PageInfo!
-	"""
-	A list of edges.
-	"""
-	edges: [AlarmJournalEdge!]!
-	"""
-	A list of nodes.
-	"""
-	nodes: [AlarmJournalEntry!]!
-}
-
-"""
-An edge in a connection.
-"""
-type AlarmJournalEdge {
-	"""
-	The item at the end of the edge
-	"""
-	node: AlarmJournalEntry!
-	"""
-	A cursor for use in pagination
-	"""
-	cursor: String!
-}
-
-"""
-One row of the alarm journal, as it was at that moment.
-"""
-type AlarmJournalEntry {
-	"""
-	When the change happened.
+	When it happened.
 	"""
 	timestamp: DateTime!
 	"""
-	What changed.
+	Alarm instance.
 	"""
-	kind: AlarmEventKind!
+	id: UUID!
+	"""
+	What happened.
+	"""
+	kind: EventKind!
+	"""
+	Always `ALARM`.
+	"""
+	category: EventCategory!
 	"""
 	Deployment that owns the alarm.
 	"""
 	origin: String!
 	"""
-	Alarm name. Empty on a `GAP` row.
+	Alarm name.
 	"""
 	name: String!
 	"""
-	Alarm area. Empty on a `GAP` row.
+	JWT `sub` of the operator who caused the row: who acknowledged on an
+	`ALARM_ACK` row, who shelved on `ALARM_SHELVE`, who unshelved on an
+	`ALARM_UNSHELVE` caused by an operator.
+	"""
+	actorId: String
+	"""
+	Display name of that operator.
+	"""
+	actorDisplay: String
+	"""
+	Operator annotation. On an `ALARM_SHELVE` row, the reason for the
+	shelve.
+	"""
+	note: String
+	"""
+	Alarm area.
 	"""
 	area: String!
 	"""
-	Subcondition identity. Empty on a `GAP` row.
+	Subcondition identity.
 	"""
 	condition: String!
 	"""
-	Alarm instance. Nil on a `GAP` row.
+	State of the instance.
 	"""
-	instanceId: UUID!
+	state: AlarmState!
 	"""
-	State of the instance. Absent on a `GAP` row.
-	"""
-	state: AlarmState
-	"""
-	Value of the associated measurement. Absent on a `GAP` row.
+	Value of the associated measurement.
 	"""
 	value: Float
 	"""
-	Alarm severity. Absent on a `GAP` row.
+	Alarm severity.
 	"""
-	severity: AlarmSeverity
+	severity: AlarmSeverity!
 	"""
 	Acknowledge status at that moment.
 	"""
@@ -302,6 +271,22 @@ type AlarmJournalEntry {
 	Display name of the user who acknowledged, if any.
 	"""
 	ackedBy: String
+	"""
+	Whether the alarm was shelved right after this change.
+	"""
+	shelved: Boolean!
+	"""
+	How the shelve ends, on `ALARM_SHELVE` and `ALARM_UNSHELVE` rows.
+	"""
+	shelveMode: ShelveMode
+	"""
+	When the shelve ends at the latest, on the same rows.
+	"""
+	shelvedUntil: DateTime
+	"""
+	Why the shelve ended, on an `ALARM_UNSHELVE` row.
+	"""
+	unshelveCause: UnshelveCause
 }
 
 """
@@ -311,6 +296,38 @@ enum AlarmSeverity {
 	high
 	medium
 	low
+}
+
+"""
+A shelve in place on an alarm subcondition (ISA 18.2): it is still
+evaluated and journaled, but left out of the active alarm summary until the
+shelve ends. See ADR 0026.
+"""
+type AlarmShelve {
+	"""
+	Identity of the shelve. Pass it to `unshelveAlarm` to end this one only.
+	"""
+	id: UUID!
+	"""
+	How it ends.
+	"""
+	mode: ShelveMode!
+	"""
+	When it ends at the latest.
+	"""
+	until: DateTime!
+	"""
+	When the operator shelved.
+	"""
+	shelvedAt: DateTime!
+	"""
+	Who shelved.
+	"""
+	shelvedBy: String!
+	"""
+	Why.
+	"""
+	reason: String!
 }
 
 """
@@ -342,6 +359,66 @@ type CommandInterlockState {
 	outcome: InterlockOutcome!
 }
 
+"""
+A command an operator sent, as it was sent. Whether the agent carried it out
+is not journaled.
+"""
+type CommandJournalEvent implements JournalEvent {
+	"""
+	When it was sent.
+	"""
+	timestamp: DateTime!
+	"""
+	Request id, as `analogicalCommandRequest` and `discreteCommandRequest`
+	return it.
+	"""
+	id: UUID!
+	"""
+	Always `COMMAND_ISSUED`.
+	"""
+	kind: EventKind!
+	"""
+	Always `COMMAND`.
+	"""
+	category: EventCategory!
+	"""
+	Deployment the operator sent it from.
+	"""
+	origin: String!
+	"""
+	Command name.
+	"""
+	name: String!
+	"""
+	JWT `sub` of the operator.
+	"""
+	actorId: String
+	"""
+	Display name of the operator.
+	"""
+	actorDisplay: String
+	"""
+	Operator annotation.
+	"""
+	note: String
+	"""
+	Agent it was sent to.
+	"""
+	agent: String!
+	"""
+	Equipment commanded.
+	"""
+	equipment: String!
+	"""
+	Value sent, for an analogical command. Null for a discrete one.
+	"""
+	value: Float
+	"""
+	Whether the operator bypassed the interlock.
+	"""
+	interlockBypassed: Boolean!
+}
+
 input CommandKeyInput {
 	agent: String!
 	equipment: String!
@@ -357,6 +434,162 @@ format, but it is always normalized to the UTC (Z) offset, e.g.
 "2022-01-12T04:00:19.12345Z".
 """
 scalar DateTime
+
+"""
+Group of related event kinds.
+"""
+enum EventCategory {
+	"""
+	Alarm transitions and acknowledgements.
+	"""
+	ALARM
+	"""
+	Commands sent to agents.
+	"""
+	COMMAND
+	"""
+	Journal health, such as lost events.
+	"""
+	SYSTEM
+}
+
+"""
+Selects journal rows. Every field narrows the result; omit a field, or
+pass an empty list, to not filter on it.
+"""
+input EventFilter {
+	"""
+	Time range.
+	"""
+	timestamp: TimestampFilter
+	"""
+	Only these categories.
+	"""
+	categories: [EventCategory!]! = []
+	"""
+	Only these kinds.
+	"""
+	kinds: [EventKind!]! = []
+	"""
+	Only the events about this alarm instance or command request.
+	"""
+	id: UUID
+}
+
+type EventJournalConnection {
+	"""
+	Information to aid in pagination.
+	"""
+	pageInfo: PageInfo!
+	"""
+	A list of edges.
+	"""
+	edges: [EventJournalEdge!]!
+	"""
+	A list of nodes.
+	"""
+	nodes: [JournalEvent!]!
+}
+
+"""
+An edge in a connection.
+"""
+type EventJournalEdge {
+	"""
+	The item at the end of the edge
+	"""
+	node: JournalEvent!
+	"""
+	A cursor for use in pagination
+	"""
+	cursor: String!
+}
+
+"""
+What one journal row records.
+"""
+enum EventKind {
+	"""
+	The alarm became active.
+	"""
+	ALARM_SET
+	"""
+	The alarm returned to normal.
+	"""
+	ALARM_RESET
+	"""
+	An edge-only alarm event occurred.
+	"""
+	ALARM_EVENT
+	"""
+	An operator acknowledged the alarm instance.
+	"""
+	ALARM_ACK
+	"""
+	An operator shelved the alarm. See ADR 0026.
+	"""
+	ALARM_SHELVE
+	"""
+	The alarm's shelve ended: an operator unshelved it, its time ran out or
+	a one-shot shelve saw it return to normal.
+	"""
+	ALARM_UNSHELVE
+	"""
+	An operator sent a command to an agent. Whether the agent got it or
+	carried it out is not journaled.
+	"""
+	COMMAND_ISSUED
+	"""
+	Events were lost: the source retention expired during an outage.
+	"""
+	GAP
+}
+
+"""
+Events were lost: the source retention expired during an outage.
+"""
+type GapJournalEvent implements JournalEvent {
+	"""
+	When the loss was noticed.
+	"""
+	timestamp: DateTime!
+	"""
+	Always nil.
+	"""
+	id: UUID!
+	"""
+	Always `GAP`.
+	"""
+	kind: EventKind!
+	"""
+	Always `SYSTEM`.
+	"""
+	category: EventCategory!
+	"""
+	Deployment whose events were lost.
+	"""
+	origin: String!
+	"""
+	Always empty.
+	"""
+	name: String!
+	"""
+	Always null.
+	"""
+	actorId: String
+	"""
+	Always null.
+	"""
+	actorDisplay: String
+	"""
+	Always null.
+	"""
+	note: String
+	"""
+	How many events were lost.
+	"""
+	missed: Int!
+}
 
 """
 Sort direction of a history page.
@@ -384,6 +617,48 @@ enum InterlockOutcome {
 A scalar that can represent any JSON value.
 """
 scalar JSON
+
+"""
+One row of the event journal, as it was at that moment.
+"""
+interface JournalEvent {
+	"""
+	When it happened.
+	"""
+	timestamp: DateTime!
+	"""
+	What it is about: the alarm instance or the command's request id. Nil on a `GAP` row. With `timestamp` and `kind`, it identifies the row.
+	"""
+	id: UUID!
+	"""
+	What happened.
+	"""
+	kind: EventKind!
+	"""
+	Category of `kind`.
+	"""
+	category: EventCategory!
+	"""
+	Deployment where it happened: a site, the hub or the cloud.
+	"""
+	origin: String!
+	"""
+	Alarm or command name. Empty on a `GAP` row.
+	"""
+	name: String!
+	"""
+	JWT `sub` of the person who caused the event, if one did.
+	"""
+	actorId: String
+	"""
+	Display name of the person who caused the event, if one did.
+	"""
+	actorDisplay: String
+	"""
+	Operator annotation.
+	"""
+	note: String
+}
 
 """
 Representation of a generic measurement
@@ -462,16 +737,61 @@ type Mutation {
 	it. If the site is out of reach it is queued (`PENDING`, and
 	`ACK_PENDING` on the alarm) and applied when it can be reached. The
 	first ack stands wherever it was entered.
+
+	`note` is the operator's annotation: it is kept with the ack, shown as
+	`ackNote` and written to the event journal's `ALARM_ACK` row.
 	"""
-	ackAlarm(key: ID!, instanceId: UUID!): AckAlarmResult!
+	ackAlarm(key: ID!, instanceId: UUID!, note: String): AckAlarmResult!
 	"""
-	Send an analogical command.
+	Shelve an alarm subcondition (ISA 18.2): it stays evaluated and
+	journaled, but leaves the active alarm summary until the shelve ends.
+	`key` comes from an active alarm.
+
+	A `TIMED` shelve needs `durationSeconds`, at most the alarm's shelving
+	policy allows. A `ONE_SHOT` shelve is for an active alarm: it ends when
+	the alarm returns to normal, or at the policy's longest duration. When
+	a shelve ends, an alarm still active shows again, unacknowledged.
+	Shelving a shelved alarm replaces its shelve, which is how to extend
+	it. `reason` is required and journaled.
+
+	As with `ackAlarm`, a site's alarm is answered once the site confirms,
+	or `PENDING` while it is out of reach. Needs the `ScadaAlarmShelve`
+	role.
 	"""
-	analogicalCommandRequest(agent: String!, name: String!, equipment: String!, value: Float!, bypassInterlock: Boolean! = false): String!
+	shelveAlarm(key: ID!, mode: ShelveMode!, durationSeconds: Int, reason: String!): ShelveAlarmResult!
 	"""
-	Send a discrete command.
+	End the shelve of an alarm subcondition. `key` comes from a shelved
+	alarm. Pass `shelveId` to end only that shelve, not one placed since.
+
+	The alarm then shows what it is now: if still active, as a new
+	unacknowledged occurrence. Needs the `ScadaAlarmShelve` role.
 	"""
-	discreteCommandRequest(agent: String!, name: String!, equipment: String!, bypassInterlock: Boolean! = false): String!
+	unshelveAlarm(key: ID!, shelveId: UUID, note: String): ShelveAlarmResult!
+	"""
+	Send an analogical command. It is recorded in the event journal as
+	`COMMAND_ISSUED`, with the returned request id as its `id`.
+	"""
+	analogicalCommandRequest(agent: String!, name: String!, equipment: String!, value: Float!, annotation: String, bypassInterlock: Boolean! = false): String!
+	"""
+	Send a discrete command. It is recorded in the event journal as
+	`COMMAND_ISSUED`, with the returned request id as its `id`.
+	"""
+	discreteCommandRequest(agent: String!, name: String!, equipment: String!, annotation: String, bypassInterlock: Boolean! = false): String!
+	"""
+	Attaches a note to `equipment`, or to its `measurement`. The caller is
+	recorded as its creator.
+	"""
+	createNote(equipment: String!, measurement: String, body: String!): Note!
+	"""
+	Replaces the text of a note. The caller is recorded as its last
+	editor. Fails for a deleted note.
+	"""
+	updateNote(id: ID!, body: String!): Note!
+	"""
+	Deletes a note. It can still be read with `includeDeleted`, and keeps
+	who deleted it and when.
+	"""
+	deleteNote(id: ID!): Note!
 }
 
 """
@@ -486,6 +806,63 @@ enum NodeState {
 type NodeStateEntry {
 	path: String!
 	state: NodeState!
+}
+
+"""
+A note attached to an equipment, and optionally to one of its
+measurements.
+"""
+type Note {
+	"""
+	Opaque note id. Pass it to `note`, `updateNote` and `deleteNote`.
+	"""
+	id: ID!
+	"""
+	Equipment path.
+	"""
+	equipment: String!
+	"""
+	Measurement name under `equipment`, if the note is about one.
+	"""
+	measurement: String
+	"""
+	Text of the note.
+	"""
+	body: String!
+	"""
+	Who created the note.
+	"""
+	createdBy: NoteAuthor!
+	"""
+	When the note was created.
+	"""
+	createdAt: DateTime!
+	"""
+	Who last changed the note.
+	"""
+	updatedBy: NoteAuthor!
+	"""
+	When the note was last changed.
+	"""
+	updatedAt: DateTime!
+	"""
+	When the note was deleted. Only deleted notes have it.
+	"""
+	deletedAt: DateTime
+}
+
+"""
+Who wrote a note.
+"""
+type NoteAuthor {
+	"""
+	User id (JWT subject).
+	"""
+	id: String!
+	"""
+	Display name.
+	"""
+	name: String!
 }
 
 """
@@ -512,26 +889,36 @@ type PageInfo {
 
 type Query {
 	"""
-	Page through the alarm journal: one row per change of an alarm (`SET`,
-	`RESET`, `EVENT`, `ACK`), as it was at that moment.
-
-	Rows are ordered by timestamp (`order`), then instance id, then kind.
-	Pass `pageInfo.endCursor` as `after` to get the next page, and stop when
-	`pageInfo.hasNextPage` is false. `first` is 1 to 10000 (default 1000). A
-	page can be shorter than `first` while more pages follow. A cursor is
-	only valid with the same `filter` and `order`. Rows stored later with a
-	timestamp behind the cursor are not returned.
-	"""
-	alarmJournal(filter: AlarmFilter, order: HistOrder! = ASC, first: Int! = 1000, after: String): AlarmJournalConnection!
-	"""
 	List the active alarms: those currently `Set`, and those returned to
 	normal and not acknowledged yet. Oldest first.
 
 	Pass `areas` to limit results (same segment wildcards as
 	`activeAlarmChanges`: `*` one segment, trailing `>` for nested areas).
 	Omit or pass an empty list to include every area.
+
+	Shelved alarms are left out unless `includeShelved` is true; list them
+	with `shelvedAlarms`.
 	"""
-	activeAlarms(areas: [String!]! = []): [ActiveAlarm!]!
+	activeAlarms(areas: [String!]! = [], includeShelved: Boolean! = false): [ActiveAlarm!]!
+	"""
+	List the shelved alarm subconditions, active or not, soonest to end
+	first: the list to review, for instance at a shift change (ISA 18.2).
+
+	`areas` filters as in `activeAlarms`.
+	"""
+	shelvedAlarms(areas: [String!]! = []): [ShelvedAlarm!]!
+	"""
+	Page through the event journal: one row per thing that happened (an
+	alarm change, lost events), as it was at that moment.
+
+	Rows are ordered by timestamp (`order`), then id, then kind. Pass
+	`pageInfo.endCursor` as `after` to get the next page, and stop when
+	`pageInfo.hasNextPage` is false. `first` is 1 to 10000 (default 1000). A
+	page can be shorter than `first` while more pages follow. A cursor is
+	only valid with the same `filter` and `order`. Rows stored later with a
+	timestamp behind the cursor are not returned.
+	"""
+	eventJournal(filter: EventFilter, order: HistOrder! = ASC, first: Int! = 1000, after: String): EventJournalConnection!
 	"""
 	Page through the history of discrete measurements.
 
@@ -592,6 +979,19 @@ type Query {
 	State of site / leaf liveness.
 	"""
 	siteHeartbeats(sites: [String!]!): [SiteHeartbeat!]!
+	"""
+	Notes about `equipment`, newest first. With `measurement`, only the
+	notes about that measurement of the equipment. Deleted notes are left
+	out unless `includeDeleted` is set.
+
+	On a hub or the cloud, this includes the notes written on its sites. A
+	site sees its own notes and those written on its hub (or the cloud).
+	"""
+	notes(equipment: String!, measurement: String, includeDeleted: Boolean! = false): [Note!]!
+	"""
+	One note, deleted or not. Null if there is none with this id.
+	"""
+	note(id: ID!): Note
 }
 
 """
@@ -682,6 +1082,109 @@ enum RequestUpdateState {
 }
 
 """
+Result of `shelveAlarm` and `unshelveAlarm`.
+"""
+type ShelveAlarmResult {
+	"""
+	What happened.
+	"""
+	status: ShelveAlarmStatus!
+	"""
+	Why, on `NOT_ALLOWED`.
+	"""
+	message: String
+	"""
+	The shelve in place afterwards, as this deployment sees it.
+	"""
+	shelve: AlarmShelve
+}
+
+"""
+Outcome of `shelveAlarm` and `unshelveAlarm`.
+"""
+enum ShelveAlarmStatus {
+	"""
+	The owner recorded the shelve.
+	"""
+	SHELVED
+	"""
+	The owner ended the shelve.
+	"""
+	UNSHELVED
+	"""
+	There was no shelve to end, or not the one asked for.
+	"""
+	NOT_SHELVED
+	"""
+	Queued for an owner site, which applies it when it can be reached.
+	"""
+	PENDING
+	"""
+	The alarm's shelving policy refuses it. `message` says why.
+	"""
+	NOT_ALLOWED
+	"""
+	No such alarm: it never alarmed, or its key is not valid here.
+	"""
+	NOT_FOUND
+}
+
+"""
+How a shelve ends (ISA 18.2, OPC UA `ShelvedStateMachine`).
+"""
+enum ShelveMode {
+	"""
+	Ends at a fixed time.
+	"""
+	TIMED
+	"""
+	Ends when the alarm returns to normal, or at the policy's longest
+	duration, whichever comes first.
+	"""
+	ONE_SHOT
+}
+
+"""
+A shelved alarm subcondition, active or not: the list operators review,
+for instance at a shift change.
+"""
+type ShelvedAlarm {
+	"""
+	Identifies the subcondition. Pass it to `unshelveAlarm`.
+	"""
+	key: ID!
+	"""
+	Deployment that owns the alarm.
+	"""
+	origin: String!
+	"""
+	Alarm name.
+	"""
+	name: String!
+	"""
+	Alarm area.
+	"""
+	area: String!
+	"""
+	Subcondition identity.
+	"""
+	condition: String!
+	"""
+	Last evaluated state.
+	"""
+	state: AlarmState!
+	"""
+	The shelve.
+	"""
+	shelve: AlarmShelve!
+	"""
+	Whether the owner is reachable. When false, this is its last known
+	state.
+	"""
+	originOnline: Boolean!
+}
+
+"""
 Last recorded site heartbeat and derived connectivity.
 """
 type SiteHeartbeat {
@@ -712,8 +1215,12 @@ type Subscription {
 	segments are supported: `*` matches one segment; a trailing `>` matches
 	one or more segments after the prefix, not the prefix itself. Omit or
 	pass an empty list to receive alarms from every area.
+
+	Shelved alarms are left out unless `includeShelved` is true: a shelve
+	sends `REMOVE` for its instances, and its end an `UPSERT` for what is
+	active then.
 	"""
-	activeAlarmChanges(areas: [String!]! = []): ActiveAlarmChange!
+	activeAlarmChanges(areas: [String!]! = [], includeShelved: Boolean! = false): ActiveAlarmChange!
 	"""
 	Subscribe to measurements by dot-separated paths (`<equipment>.<name>`).
 
@@ -757,6 +1264,24 @@ entities without requiring a central allocating authority.
 * [RFC4122: A Universally Unique Identifier (UUID) URN Namespace](http://tools.ietf.org/html/rfc4122)
 """
 scalar UUID
+
+"""
+Why a shelve ended.
+"""
+enum UnshelveCause {
+	"""
+	An operator unshelved the alarm.
+	"""
+	OPERATOR
+	"""
+	Its time ran out.
+	"""
+	EXPIRED
+	"""
+	A one-shot shelve ended because the alarm returned to normal.
+	"""
+	ONE_SHOT
+}
 
 """
 Directs the executor to include this field or fragment only when the `if` argument is true.

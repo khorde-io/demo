@@ -7,7 +7,9 @@
 const MEASUREMENT = "name equipment timestamp type value quality";
 const ACTIVE_ALARM =
   "key origin name area condition instanceId state severity value setAt stateAt ack ackedAt ackedBy originOnline";
-const JOURNAL_ENTRY = "timestamp kind origin name area condition instanceId state value severity ack ackedAt ackedBy";
+// A gap row has only the common fields; an alarm row adds the alarm's state.
+const JOURNAL_ENTRY =
+  "timestamp kind origin name id ... on AlarmJournalEvent { area condition state value severity ack ackedAt ackedBy }";
 
 export const MEAS_BY_PATHS = /* GraphQL */ `
   subscription MeasByPaths($paths: [String!]!) {
@@ -49,9 +51,10 @@ export const ACTIVE_ALARM_CHANGES = /* GraphQL */ `
   }
 `;
 
+/** The alarm journal: the event journal's rows for alarm changes and lost events. */
 export const ALARM_JOURNAL = /* GraphQL */ `
-  query AlarmJournal($filter: AlarmFilter, $order: HistOrder!, $first: Int!, $after: String) {
-    alarmJournal(filter: $filter, order: $order, first: $first, after: $after) {
+  query AlarmJournal($filter: EventFilter, $order: HistOrder!, $first: Int!, $after: String) {
+    eventJournal(filter: $filter, order: $order, first: $first, after: $after) {
       pageInfo { hasNextPage endCursor }
       nodes { ${JOURNAL_ENTRY} }
     }

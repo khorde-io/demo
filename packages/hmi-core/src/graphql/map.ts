@@ -54,20 +54,30 @@ export interface RawAlarmChange {
   alarm: RawAlarm | null;
 }
 
+/** The event journal's kinds the alarm journal shows, and what each is called there. */
+export const JOURNAL_KINDS = {
+  ALARM_SET: "SET",
+  ALARM_RESET: "RESET",
+  ALARM_EVENT: "EVENT",
+  ALARM_ACK: "ACK",
+  GAP: "GAP",
+} as const satisfies Record<string, AlarmJournalKind>;
+
+/** An event journal row. Only an alarm row has the alarm fields. */
 export interface RawJournalEntry {
   timestamp: string;
-  kind: AlarmJournalKind;
+  kind: keyof typeof JOURNAL_KINDS;
   origin: string;
   name: string;
-  area: string;
-  condition: string;
-  instanceId: string;
-  state: AlarmState | null;
-  value: number | null;
-  severity: AlarmSeverity | null;
-  ack: RawAckStatus;
-  ackedAt: string | null;
-  ackedBy: string | null;
+  id: string;
+  area?: string;
+  condition?: string;
+  state?: AlarmState | null;
+  value?: number | null;
+  severity?: AlarmSeverity | null;
+  ack?: RawAckStatus;
+  ackedAt?: string | null;
+  ackedBy?: string | null;
 }
 
 export interface RawRequestUpdate {
@@ -149,19 +159,19 @@ export function toAlarmChange(raw: RawAlarmChange): ActiveAlarmChange | null {
 export function toJournalEntry(raw: RawJournalEntry): AlarmJournalEntry {
   return {
     timestamp: toDate(raw.timestamp) ?? new Date(0),
-    kind: raw.kind,
+    kind: JOURNAL_KINDS[raw.kind],
     origin: raw.origin,
     name: raw.name,
-    area: raw.area,
-    condition: raw.condition,
-    instanceId: raw.instanceId,
-    state: raw.state,
-    severity: raw.severity,
+    area: raw.area ?? "",
+    condition: raw.condition ?? "",
+    instanceId: raw.id,
+    state: raw.state ?? null,
+    severity: raw.severity ?? null,
     priority: raw.severity ? (PRIORITY_BY_SEVERITY[raw.severity] ?? 3) : null,
-    value: raw.value,
-    acked: raw.ack !== "NOT_ACK",
-    ackedAt: toDate(raw.ackedAt),
-    ackedBy: raw.ackedBy,
+    value: raw.value ?? null,
+    acked: raw.ack !== undefined && raw.ack !== "NOT_ACK",
+    ackedAt: toDate(raw.ackedAt ?? null),
+    ackedBy: raw.ackedBy ?? null,
   };
 }
 

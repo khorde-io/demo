@@ -1,6 +1,6 @@
 # The Khorde Hub, unchanged from the khorde.io quickstart ("Run the Hub
 # locally", https://khorde.io/quickstart/hub-compose.yaml). Ports 8085, 4222,
-# 9310, 5432 and 8812 must be free.
+# 9310, 5432 and 9000 must be free.
 #
 #   docker compose up -d          control plane at http://localhost:8085/ui/
 #   docker compose restart hub    after the demo build's 2-hour limit
@@ -33,9 +33,9 @@ services:
       start_period: "5s"
 
   questdb:
-    image: "questdb/questdb:9.4.2"
+    image: "questdb/questdb:10.2.0"
     ports:
-      - "8812:8812"
+      - "9000:9000"
 
   zitadel:
     restart: "unless-stopped"
@@ -100,7 +100,7 @@ configs:
       public_url: http://localhost:8085
       tsdb:
         ip: questdb
-        port: 8812
+        port: 9000
         username: admin
         password: quest
       db:

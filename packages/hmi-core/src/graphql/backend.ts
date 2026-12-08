@@ -13,6 +13,7 @@ import type {
 } from "../model.ts";
 import * as doc from "./documents.ts";
 import {
+  JOURNAL_KINDS,
   toAlarmChange,
   toHeartbeat,
   toJournalEntry,
@@ -36,7 +37,7 @@ const DEFAULT_PAGE = 1_000;
 
 type RawPage<T> = { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: T[] };
 
-/** The paging arguments shared by `histAnalogical`, `histDiscrete` and `alarmJournal`. */
+/** The paging arguments shared by `histAnalogical`, `histDiscrete` and `eventJournal`. */
 function pageVars(query: RangePageQuery) {
   return {
     order: query.order === "desc" ? "DESC" : "ASC",
@@ -97,8 +98,10 @@ export function createGraphQLBackend(transport: Transport): ScadaBackend {
     },
 
     async alarmJournal(query) {
-      const d = await request<{ alarmJournal: RawPage<RawJournalEntry> }>(doc.ALARM_JOURNAL, { filter: { timestamp: timestampFilter(query) }, ...pageVars(query) });
-      return toPage(d.alarmJournal, toJournalEntry);
+      // Only the kinds the alarm journal shows: shelving and commands share the journal.
+      const filter = { timestamp: timestampFilter(query), kinds: Object.keys(JOURNAL_KINDS) };
+      const d = await request<{ eventJournal: RawPage<RawJournalEntry> }>(doc.ALARM_JOURNAL, { filter, ...pageVars(query) });
+      return toPage(d.eventJournal, toJournalEntry);
     },
 
     async ackAlarm(key, instanceId) {

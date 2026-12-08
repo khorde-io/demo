@@ -64,7 +64,7 @@ hub's control plane; the Khorde guides explain each page in more detail.
 **1. Start the hub.** `hub/docker-compose.yaml` is the
 [quickstart](https://khorde.io/docs/quickstart) compose file, unchanged, so
 if you already run a quickstart hub you can use it and skip this. Ports
-`8085`, `4222`, `9310`, `5432` and `8812` must be free.
+`8085`, `4222`, `9310`, `5432` and `9000` must be free.
 
 ```bash
 cd hub && docker compose up -d
@@ -73,8 +73,8 @@ cd hub && docker compose up -d
 Wait until `curl -f http://localhost:8085/health` answers, then open the
 control plane at http://localhost:8085/ui/ (the trailing slash matters). Sign
 in with the default admin from the
-[quickstart](https://khorde.io/docs/quickstart); the identity provider asks
-for a new password the first time.
+[quickstart](https://khorde.io/docs/quickstart). The first time, the identity
+provider offers to set up 2FA (you can skip it) and asks for a new password.
 
 `auth.localhost` resolves to your machine in Chrome, Firefox and Edge. If your
 browser or OS doesn't resolve it, add `127.0.0.1 auth.localhost` to

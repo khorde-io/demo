@@ -74,8 +74,8 @@ describe("mapping", () => {
   });
 
   it("maps a journal gap, which has no alarm", () => {
-    const e = toJournalEntry({ timestamp: "2026-10-25T01:00:00Z", kind: "GAP", origin: "site-1", name: "", area: "", condition: "", instanceId: "00000000-0000-0000-0000-000000000000", state: null, value: null, severity: null, ack: "NOT_ACK", ackedAt: null, ackedBy: null });
-    expect(e).toMatchObject({ kind: "GAP", priority: null, value: null, acked: false });
+    const e = toJournalEntry({ timestamp: "2026-10-25T01:00:00Z", kind: "GAP", origin: "site-1", name: "", id: "00000000-0000-0000-0000-000000000000" });
+    expect(e).toMatchObject({ kind: "GAP", area: "", condition: "", state: null, priority: null, value: null, acked: false });
   });
 });
 
@@ -165,15 +165,15 @@ describe("GraphQL backend", () => {
   });
 
   it("pages the alarm journal like the measurement history", async () => {
-    const row = { timestamp: "2026-10-25T01:00:00Z", kind: "SET", origin: "hub", name: "a", area: "vds.sub", condition: "_", instanceId: "i1", state: "Set", value: 1, severity: "low", ack: "NOT_ACK", ackedAt: null, ackedBy: null };
-    const { t, calls } = fakeTransport({ alarmJournal: { pageInfo: { hasNextPage: false, endCursor: "c9" }, nodes: [row] } });
+    const row = { timestamp: "2026-10-25T01:00:00Z", kind: "ALARM_SET", origin: "hub", name: "a", area: "vds.sub", condition: "_", id: "i1", state: "Set", value: 1, severity: "low", ack: "NOT_ACK", ackedAt: null, ackedBy: null };
+    const { t, calls } = fakeTransport({ eventJournal: { pageInfo: { hasNextPage: false, endCursor: "c9" }, nodes: [row] } });
     const b = createGraphQLBackend(t);
     const from = new Date("2026-10-25T00:00:00Z");
     const to = new Date("2026-10-25T06:00:00Z");
     const got = await b.alarmJournal({ from, to, order: "desc", first: 500, after: "c8" });
     expect(calls[0]?.query).toBe(documents.ALARM_JOURNAL);
     expect(calls[0]?.variables).toEqual({
-      filter: { timestamp: { from: from.toISOString(), to: to.toISOString() } },
+      filter: { timestamp: { from: from.toISOString(), to: to.toISOString() }, kinds: ["ALARM_SET", "ALARM_RESET", "ALARM_EVENT", "ALARM_ACK", "GAP"] },
       order: "DESC",
       first: 500,
       after: "c8",
