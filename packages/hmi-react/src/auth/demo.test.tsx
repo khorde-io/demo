@@ -8,7 +8,9 @@ const signedOut: AuthState = { status: "signedOut", user: null, roles: new Set()
 const accounts = [{ role: "supervisor" as const, username: "supervisor@vds.test", password: "bypass-ok" }];
 
 describe("demo sign-in", () => {
-  it("sends the visitor to the provider with the account filled in, or to its picker", async () => {
+  it("copies the password and sends the visitor to the provider with the account filled in, and offers no other way in", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     const login = vi.fn(async () => {});
     const auth = { ...writable(signedOut), can: () => false, init: async () => signedOut, login, logout: async () => {}, getToken: async () => "" } as Auth;
     const m = await mount(
@@ -16,10 +18,11 @@ describe("demo sign-in", () => {
         hmi
       </AuthGate>,
     );
-    await m.click(m.button("Sign in as Supervisor"));
+    await m.click(m.button("Copy password and sign in as Supervisor"));
+    await m.settle();
+    expect(writeText).toHaveBeenCalledWith("bypass-ok");
     expect(login).toHaveBeenLastCalledWith("supervisor@vds.test");
-    await m.click(m.button("Sign in with your own Khorde ID"));
-    expect(login).toHaveBeenLastCalledWith(undefined);
+    expect(m.container.textContent).not.toContain("Sign in with your own Khorde ID");
     m.unmount();
   });
 
@@ -53,6 +56,21 @@ describe("demo sign-in", () => {
     m.unmount();
   });
 
+  it("still signs in when the browser won't let it copy", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn(async () => Promise.reject(new Error("denied"))) }, configurable: true });
+    const login = vi.fn(async () => {});
+    const auth = { ...writable(signedOut), can: () => false, init: async () => signedOut, login, logout: async () => {}, getToken: async () => "" } as Auth;
+    const m = await mount(
+      <AuthGate auth={auth} site="VDS" demoAccounts={accounts}>
+        hmi
+      </AuthGate>,
+    );
+    await m.click(m.button("Copy password and sign in as Supervisor"));
+    await m.settle();
+    expect(login).toHaveBeenLastCalledWith("supervisor@vds.test");
+    m.unmount();
+  });
+
   it("says so when the identity provider can't be reached", async () => {
     const auth = { ...writable(signedOut), can: () => false, init: async () => signedOut, login: vi.fn(async () => Promise.reject(new Error("Failed to fetch"))), logout: async () => {}, getToken: async () => "" } as Auth;
     const m = await mount(
@@ -60,7 +78,7 @@ describe("demo sign-in", () => {
         hmi
       </AuthGate>,
     );
-    await m.click(m.button("Sign in as Supervisor"));
+    await m.click(m.button("Copy password and sign in as Supervisor"));
     await m.settle();
     expect(m.container.textContent).toContain("Sign-in failed. Try again.");
     m.unmount();

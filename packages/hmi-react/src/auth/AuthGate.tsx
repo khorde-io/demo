@@ -4,8 +4,9 @@
  * use the brand accent (ISA-101 keeps it out of process graphics only).
  *
  * In a public demonstration the sign-in screen lists the shared accounts with
- * their passwords, says the plant is shared, and sends each visitor to the
- * identity provider with the account's name filled in.
+ * their passwords and no other way in, says the plant is shared, and sends each visitor to the
+ * identity provider with the account's name filled in and its password already
+ * on the clipboard.
  */
 
 import "./auth.css";
@@ -68,6 +69,16 @@ function Copyable({ value, label }: { value: string; label: string }) {
   );
 }
 
+/**
+ * Puts the password on the clipboard, then signs in. The copy is best effort:
+ * where the browser refuses it the visitor still reaches the provider, and the
+ * password stays on this page to copy by hand.
+ */
+function copyThenSignIn(account: DemoAccount, onSignInAs: (username: string) => void) {
+  const written = navigator.clipboard ? navigator.clipboard.writeText(account.password) : Promise.resolve();
+  void written.catch(() => {}).then(() => onSignInAs(account.username));
+}
+
 function DemoAccounts({ accounts, onSignInAs, busy }: { accounts: readonly DemoAccount[]; onSignInAs: (username: string) => void; busy: boolean }) {
   const i18n = useI18n();
   return (
@@ -84,7 +95,7 @@ function DemoAccounts({ accounts, onSignInAs, busy }: { accounts: readonly DemoA
               <dt>{i18n.t("auth.demo.password")}</dt>
               <Copyable value={a.password} label={i18n.t("auth.demo.copyPassword", { role })} />
             </dl>
-            <button type="button" className="kh-auth-btn" onClick={() => onSignInAs(a.username)} disabled={busy}>
+            <button type="button" className="kh-auth-btn" onClick={() => copyThenSignIn(a, onSignInAs)} disabled={busy}>
               {i18n.t("auth.demo.signInAs", { role })}
             </button>
           </li>
@@ -120,10 +131,13 @@ export function LoginScreen({
           {i18n.t("auth.failed")}
         </p>
       )}
-      {demo && <DemoAccounts accounts={demoAccounts} onSignInAs={onSignIn} busy={busy} />}
-      <button type="button" className={demo ? "kh-auth-btn kh-auth-btn--quiet" : "kh-auth-btn"} onClick={() => onSignIn()} disabled={busy}>
-        {busy ? i18n.t("auth.loading") : i18n.t(demo ? "auth.demo.own" : "auth.signIn")}
-      </button>
+      {demo ? (
+        <DemoAccounts accounts={demoAccounts} onSignInAs={onSignIn} busy={busy} />
+      ) : (
+        <button type="button" className="kh-auth-btn" onClick={() => onSignIn()} disabled={busy}>
+          {busy ? i18n.t("auth.loading") : i18n.t("auth.signIn")}
+        </button>
+      )}
     </Screen>
   );
 }
