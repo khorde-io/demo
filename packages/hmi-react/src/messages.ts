@@ -235,8 +235,8 @@ export const reactMessages = {
       sharedShort: "Shared demo: other visitors may be operating this plant",
       roles: {
         viewer: "Watches the plant: every screen, trend and log, but no commands and no acknowledging.",
-        operator: "Runs the plant: opens and closes breakers, starts turbines and acknowledges alarms.",
-        supervisor: "An operator who may also bypass an interlock, with a reason that goes in the log.",
+        operator: "Runs the plant: opens and closes breakers, starts turbines, acknowledges alarms and keeps notes on equipment.",
+        supervisor: "An operator who may also bypass an interlock and shelve alarms, each with a reason that goes in the log.",
       },
     },
   },

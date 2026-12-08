@@ -116,7 +116,7 @@ git-ignored, so the passwords stay out of the repository.
 |---|---|
 | `viewer` | `ScadaViewer` |
 | `operator` | `ScadaViewer`, `ScadaOperator`, `ScadaAlarmAck` |
-| `supervisor` | the operator's, plus `ScadaInterlockBypass` |
+| `supervisor` | the operator's, plus `ScadaInterlockBypass` and `ScadaAlarmShelve` |
 
 ### Identity provider settings
 
