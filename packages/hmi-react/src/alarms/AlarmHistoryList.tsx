@@ -1,8 +1,9 @@
 /**
- * The alarm history (event log): the alarm journal for a time range, one row
- * per change, from `alarmJournal`. Read-only; separate from the live list. It
- * shows one page and reads the journal only as far as it needs: a flood can
- * leave tens of thousands of rows in a range. An export reads the whole range.
+ * The event log: the hub's event journal for a time range, one row per thing
+ * that happened (an alarm change, an ack, a shelve, a command sent), from
+ * `alarmJournal`. Read-only; separate from the live list. It shows one page
+ * and reads the journal only as far as it needs: a flood can leave tens of
+ * thousands of rows in a range. An export reads the whole range.
  */
 
 import "./alarms.css";
@@ -11,21 +12,49 @@ import { createAlarmJournalReader, loadAlarmHistory, type AlarmFilter, type Alar
 import { useHmi, useI18n } from "../context.tsx";
 import { AlarmIndicator } from "../widgets/widgets.tsx";
 
+const STAMP: Intl.DateTimeFormatOptions = { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" };
+
 const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 
+/** A command's name from the catalog (`commandName.pos_open`), else as the journal has it. */
+export function commandText(i18n: I18n, name: string): string {
+  const key = `commandName.${name.replace(/\./g, "_")}`;
+  return i18n.has(key) ? i18n.t(key) : name;
+}
+
+/** What a row is about: the alarm's text, the command and its equipment, or the gap. */
+export function journalSubject(i18n: I18n, e: AlarmJournalEntry): string {
+  if (e.kind === "GAP") return i18n.t("alarmHistory.gap", { origin: e.origin });
+  if (e.kind === "COMMAND") return i18n.t("alarmHistory.command", { equipment: i18n.equipmentName(e.area), command: commandText(i18n, e.name) });
+  return i18n.alarmText(e);
+}
+
+/** Who caused the row: the hub names them on every kind; older rows only on an ack. */
+const actorOf = (e: AlarmJournalEntry) => e.actor ?? (e.kind === "ACK" ? e.ackedBy : null) ?? "";
+
+/** The note column: the operator's words, and what a shelve, unshelve or bypass adds. */
+function noteOf(i18n: I18n, e: AlarmJournalEntry): string {
+  const parts = [e.note ?? ""];
+  if (e.kind === "SHELVE" && e.shelvedUntil) parts.push(i18n.t("alarmHistory.shelvedUntil", { time: i18n.formatDateTime(e.shelvedUntil, STAMP) }));
+  if (e.kind === "UNSHELVE" && e.unshelveCause) parts.push(i18n.t(`alarmHistory.unshelveCause.${e.unshelveCause}`));
+  if (e.command?.interlockBypassed) parts.push(i18n.t("alarmHistory.bypassed"));
+  return parts.filter(Boolean).join(" · ");
+}
+
 export function journalToCsv(i18n: I18n, entries: readonly AlarmJournalEntry[]): string {
-  const head = ["time", "priority", "area", "alarm", "name", "condition", "value", "change", "by"].join(",");
+  const head = ["time", "priority", "area", "subject", "name", "condition", "value", "change", "by", "note"].join(",");
   const rows = entries.map((e) =>
     [
       e.timestamp.toISOString(),
       e.priority === null ? "" : String(e.priority),
       e.area,
-      e.kind === "GAP" ? "" : i18n.alarmText(e),
+      e.kind === "GAP" ? "" : journalSubject(i18n, e),
       e.name,
       e.condition,
       e.value === null ? "" : String(e.value),
       e.kind,
-      e.kind === "ACK" ? (e.ackedBy ?? "") : "",
+      actorOf(e),
+      noteOf(i18n, e),
     ]
       .map(csvCell)
       .join(","),
@@ -48,8 +77,6 @@ export interface AlarmHistoryListProps {
 type Load =
   | { key: string; status: "loading" | "error" }
   | { key: string; status: "ready"; rows: readonly AlarmJournalEntry[]; done: boolean; page: number; turning: boolean; failed: boolean };
-
-const STAMP: Intl.DateTimeFormatOptions = { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" };
 
 export function AlarmHistoryList({ from, to, filter, entries, pageSize = 50 }: AlarmHistoryListProps) {
   const i18n = useI18n();
@@ -141,7 +168,7 @@ export function AlarmHistoryList({ from, to, filter, entries, pageSize = 50 }: A
           <table className="kh-table">
             <thead>
               <tr>
-                {(["time", "priority", "area", "alarm", "value", "change", "by"] as const).map((c) => (
+                {(["time", "priority", "area", "alarm", "value", "change", "by", "note"] as const).map((c) => (
                   <th key={c} scope="col" className={`kh-col-${c}`}>
                     {i18n.t(`alarmHistory.columns.${c}`)}
                   </th>
@@ -154,10 +181,11 @@ export function AlarmHistoryList({ from, to, filter, entries, pageSize = 50 }: A
                   <td className="kh-num">{i18n.formatDateTime(e.timestamp, STAMP)}</td>
                   <td className="kh-col-priority">{e.priority !== null && <AlarmIndicator priority={e.priority} indication="active-acked" />}</td>
                   <td>{e.kind === "GAP" ? e.origin : i18n.equipmentName(e.area)}</td>
-                  <td>{e.kind === "GAP" ? i18n.t("alarmHistory.gap", { origin: e.origin }) : i18n.alarmText(e)}</td>
+                  <td>{journalSubject(i18n, e)}</td>
                   <td className="kh-num">{e.value !== null && i18n.formatNumber(e.value, { maximumFractionDigits: 2 })}</td>
                   <td>{i18n.t(`alarmHistory.change.${e.kind}`)}</td>
-                  <td>{e.kind === "ACK" ? (e.ackedBy ?? "") : ""}</td>
+                  <td>{actorOf(e)}</td>
+                  <td className="kh-col-note">{noteOf(i18n, e)}</td>
                 </tr>
               ))}
             </tbody>

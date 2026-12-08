@@ -63,3 +63,16 @@
 /* Unknown: dashed, with a "?", so it is never read as allowed. */
 .kh-cmdbtn--unknown .kh-cmdbtn-btn { border-style: dashed; }
 .kh-cmdbtn-unknown { font-weight: 700; color: var(--text-label); }
+
+/* Equipment notes */
+.kh-notes { display: flex; flex-direction: column; gap: 12px; }
+.kh-notes-msg { margin: 0; color: var(--text-label); }
+.kh-notes-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.kh-note { border: 1px solid var(--proc-border); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.kh-note-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-value); }
+.kh-note-meta { margin: 0; font-size: 12px; color: var(--text-label); }
+.kh-note-editor { display: flex; flex-direction: column; gap: 6px; }
+.kh-note-editor label { font-size: 13px; color: var(--text-label); }
+.kh-note-editor textarea { font: inherit; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--proc-border); background: var(--proc-bg); color: var(--text-value); resize: vertical; }
+.kh-note-editor textarea:focus-visible { outline: 3px solid var(--focus-color); outline-offset: 2px; }
+.kh-note-buttons { display: flex; gap: 8px; }

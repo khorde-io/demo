@@ -120,8 +120,8 @@ every call:
 | User | Roles | Sees |
 |---|---|---|
 | Viewer | `ScadaViewer` | Every screen, no controls. |
-| Operator | `ScadaViewer`, `ScadaOperator`, `ScadaAlarmAck` | Commands and alarm acknowledgement. |
-| Supervisor | the operator's roles and `ScadaInterlockBypass` | Can also bypass an interlock. |
+| Operator | `ScadaViewer`, `ScadaOperator`, `ScadaAlarmAck` | Commands, alarm acknowledgement and equipment notes. |
+| Supervisor | the operator's roles, `ScadaInterlockBypass` and `ScadaAlarmShelve` | Can also bypass an interlock and shelve alarms. |
 
 Note the passwords somewhere outside the repo. `hub/.local-credentials` is
 git-ignored for this.

@@ -37,7 +37,7 @@ const catalogs = (p: Plant): Record<string, Catalog[]> => ({ en: [{ messages: re
 
 export async function boot(backend: string | undefined = import.meta.env.VITE_HMI_BACKEND): Promise<Booted> {
   if (backend === "mock") {
-    const auth = createStaticAuth({ name: "operator1", roles: [SCADA_ROLES.viewer, SCADA_ROLES.operator, SCADA_ROLES.alarmAck] });
+    const auth = createStaticAuth({ name: "operator1", roles: [SCADA_ROLES.viewer, SCADA_ROLES.operator, SCADA_ROLES.alarmAck, SCADA_ROLES.alarmShelve] });
     // Acks and commands are recorded under the signed-in user, as the hub does.
     const site = startMockSite(plant, {
       actor: () => {

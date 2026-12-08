@@ -13,11 +13,16 @@ import type {
   Heartbeat,
   InterlockDetail,
   InterlockState,
+  JournalCategory,
   Measurement,
   MeasurementType,
+  Note,
   RegisteredCommand,
   RegisteredMeasurement,
   RequestUpdate,
+  ShelvedAlarm,
+  ShelveMode,
+  ShelveResult,
 } from "./model.ts";
 import type { Page, PageRequest } from "./pages.ts";
 import type { Readable, Unsubscribe } from "./store.ts";
@@ -34,6 +39,19 @@ export type HistoryOrder = "asc" | "desc";
 /** One page of a time range, ordered by timestamp (default `asc`). */
 export interface RangePageQuery extends TimeRange, PageRequest {
   order?: HistoryOrder;
+}
+
+/** One page of the event journal. The hub reads only the asked categories; without any, all of them. */
+export interface JournalQuery extends RangePageQuery {
+  categories?: readonly JournalCategory[];
+}
+
+export interface ShelveRequest {
+  mode: ShelveMode;
+  /** For a `TIMED` shelve. */
+  durationSeconds?: number;
+  /** Required, and journaled. */
+  reason: string;
 }
 
 export interface HistoryQuery extends RangePageQuery {
@@ -66,10 +84,21 @@ export interface ScadaBackend {
 
   /** Sends every active alarm, then `synced`, then every change; again after a reconnect. */
   subscribeActiveAlarms(areas: readonly string[], sink: Sink<ActiveAlarmChange>): Unsubscribe;
-  /** Every recorded alarm change in the range, ordered by timestamp, then instance id. */
-  alarmJournal(query: RangePageQuery): Promise<Page<AlarmJournalEntry>>;
+  /** Every journal row in the range (alarm changes, commands, gaps), ordered by timestamp, then id. */
+  alarmJournal(query: JournalQuery): Promise<Page<AlarmJournalEntry>>;
   /** The result of the ack shows up on `subscribeActiveAlarms`. */
-  ackAlarm(key: string, instanceId: string): Promise<AckStatus>;
+  ackAlarm(key: string, instanceId: string, note?: string): Promise<AckStatus>;
+  /** Takes the alarm out of the active list until the shelve ends; shelving again replaces the shelve. */
+  shelveAlarm(key: string, request: ShelveRequest): Promise<ShelveResult>;
+  /** Ends the shelve; with `shelveId`, only that one, not one placed since. */
+  unshelveAlarm(key: string, shelveId?: string, note?: string): Promise<ShelveResult>;
+  shelvedAlarms(areas: readonly string[]): Promise<ShelvedAlarm[]>;
+
+  /** The notes on a piece of equipment, newest first; with `measurement`, only those about it. */
+  notes(equipment: string, measurement?: string): Promise<Note[]>;
+  createNote(equipment: string, body: string, measurement?: string): Promise<Note>;
+  updateNote(id: string, body: string): Promise<Note>;
+  deleteNote(id: string): Promise<Note>;
 
   /** Returns the request id to follow with `requestUpdates`. */
   sendCommand(key: CommandKey, request: CommandRequest): Promise<string>;

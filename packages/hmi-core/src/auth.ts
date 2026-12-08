@@ -16,6 +16,7 @@ export const SCADA_ROLES = {
   operator: "ScadaOperator",
   interlockBypass: "ScadaInterlockBypass",
   alarmAck: "ScadaAlarmAck",
+  alarmShelve: "ScadaAlarmShelve",
 } as const;
 
 /** Scopes the SCADA API needs on the access token. */
@@ -69,6 +70,9 @@ export function permissionsFor(roles: ReadonlySet<string>): Permissions {
     bypassInterlock: operator && roles.has(SCADA_ROLES.interlockBypass),
     // Acknowledging is its own role on the hub, independent of operating.
     ackAlarm: roles.has(SCADA_ROLES.alarmAck),
+    // Shelving is its own role too; notes are the operator's, as the hub has it.
+    shelveAlarm: roles.has(SCADA_ROLES.alarmShelve),
+    writeNotes: operator,
   };
   return { can: (p) => table[p] };
 }

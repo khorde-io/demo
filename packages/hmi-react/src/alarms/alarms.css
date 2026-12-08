@@ -38,3 +38,13 @@
 .kh-row--gone td { color: var(--text-label); }
 .kh-row--selected td { background: var(--proc-surface-2); }
 .kh-empty { margin: 0; padding: 16px; color: var(--text-label); }
+.kh-col-note { min-width: 200px; color: var(--text-label); }
+.kh-action-form { display: flex; flex-direction: column; gap: 8px; }
+.kh-action-form label, .kh-action-form legend { color: var(--text-label); font-size: 13px; }
+.kh-action-form textarea { font: inherit; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--proc-border); background: var(--proc-bg); color: var(--text-value); resize: vertical; }
+.kh-action-form textarea:focus-visible, .kh-action-choice input:focus-visible { outline: 3px solid var(--focus-color); outline-offset: 2px; }
+.kh-action-form p { margin: 0; color: var(--text-value); font-weight: 600; }
+.kh-action-form .kh-btn { align-self: flex-start; }
+.kh-action-choice { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.kh-action-choice legend { padding: 0; margin-bottom: 6px; }
+.kh-action-choice label { display: inline-flex; align-items: center; gap: 6px; color: var(--text-value); font-size: 14px; min-height: 32px; }

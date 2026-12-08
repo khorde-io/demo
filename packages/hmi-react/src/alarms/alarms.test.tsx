@@ -25,7 +25,9 @@ const alarm = (id: string, over: Partial<Alarm> = {}): Alarm => ({
   ackPending: false,
   ackedAt: null,
   ackedBy: null,
+  ackNote: null,
   originOnline: true,
+  shelve: null,
   ...over,
 });
 
@@ -293,6 +295,12 @@ describe("alarm history", () => {
     acked: false,
     ackedAt: null,
     ackedBy: null,
+    actor: null,
+    note: null,
+    shelveMode: null,
+    shelvedUntil: null,
+    unshelveCause: null,
+    command: null,
     ...over,
   });
   const gap = entry("GAP", { name: "", area: "", condition: "", state: null, severity: null, priority: null, value: null, origin: "site-1" });
@@ -300,19 +308,37 @@ describe("alarm history", () => {
 
   it("exports CSV with quoting", () => {
     const csv = journalToCsv(testI18n, [entry("SET", { area: 'a,"b"' })]);
-    expect(csv.split("\n")[0]).toBe("time,priority,area,alarm,name,condition,value,change,by");
+    expect(csv.split("\n")[0]).toBe("time,priority,area,subject,name,condition,value,change,by,note");
     expect(csv).toContain('"a,""b"""');
   });
 
   it("exports who acknowledged, and a gap with its alarm fields empty", () => {
     const [, ack, lost] = journalToCsv(testI18n, JOURNAL).split("\n");
-    expect(ack).toMatch(/,ACK,operator1$/);
-    expect(lost).toMatch(/Z,,,,,,,GAP,$/);
+    expect(ack).toMatch(/,ACK,operator1,$/);
+    expect(lost).toMatch(/Z,,,,,,,GAP,,$/);
+  });
+
+  it("shows a command with its equipment, who sent it and a bypass", () => {
+    const sent = entry("COMMAND", { name: "pos.open", area: "vds.sub.tr2", condition: "", state: null, severity: null, priority: null, value: null, actor: "operator1", command: { agent: "a", equipment: "vds.sub.tr2", value: null, interlockBypassed: true } });
+    const html = render(<AlarmHistoryList from={new Date(t0 - 3600e3)} to={new Date(t0 + 3600e3)} entries={[sent]} />);
+    expect(html).toContain("vds.sub.tr2: pos.open");
+    expect(html).toContain("Command sent");
+    expect(html).toContain("operator1");
+    expect(html).toContain("Interlock bypassed");
+  });
+
+  it("shows a shelve's reason and an ack's note", () => {
+    const shelved = entry("SHELVE", { actor: "sup1", note: "sensor fault", shelveMode: "TIMED", shelvedUntil: new Date(t0 + 3600e3) });
+    const acked = entry("ACK", { acked: true, ackedBy: "operator1", note: "checked on site" });
+    const html = render(<AlarmHistoryList from={new Date(t0 - 3600e3)} to={new Date(t0 + 3600e3)} entries={[shelved, acked]} />);
+    expect(html).toContain("Shelved");
+    expect(html).toContain("sensor fault · until");
+    expect(html).toContain("checked on site");
   });
 
   it("shows one row per journal entry", () => {
     const html = render(<AlarmHistoryList from={new Date(t0 - 3600e3)} to={new Date(t0 + 3600e3)} entries={JOURNAL} />);
-    expect(html).toContain("3 changes");
+    expect(html).toContain("3 recorded");
     expect(html).toContain("Acknowledged");
     expect(html).toContain("operator1");
     expect(html).toContain("Raised");
@@ -324,7 +350,7 @@ describe("alarm history", () => {
   it("shows one page of the rows it is given and moves through them", async () => {
     const m = await mount(<AlarmHistoryList from={new Date(t0 - 3600e3)} to={new Date(t0 + 3600e3)} entries={Array.from({ length: 120 }, (_, i) => raised(i))} />);
     expect(m.container.querySelectorAll("tbody tr")).toHaveLength(50);
-    expect(m.container.textContent).toContain("120 changes");
+    expect(m.container.textContent).toContain("120 recorded");
     expect(m.container.textContent).toContain("1–50");
     expect(m.button("Previous").disabled).toBe(true);
     await m.click(m.button("Next"));
@@ -359,7 +385,7 @@ describe("alarm history", () => {
       await m.settle();
       expect(spy).toHaveBeenCalledTimes(1);
       expect(m.container.querySelectorAll("tbody tr")).toHaveLength(50);
-      expect(m.container.textContent).toContain("500+ changes");
+      expect(m.container.textContent).toContain("500+ recorded");
       expect(firstValue(m.container)).toBe("1,200");
 
       for (let i = 0; i < 9; i++) {
@@ -368,7 +394,7 @@ describe("alarm history", () => {
       }
       expect(spy).toHaveBeenCalledTimes(2);
       expect(m.container.textContent).toContain("451–500");
-      expect(m.container.textContent).toContain("1000+ changes");
+      expect(m.container.textContent).toContain("1000+ recorded");
       m.unmount();
     });
 
@@ -376,7 +402,7 @@ describe("alarm history", () => {
       const { hmi, spy, from, to } = flooded(70);
       const m = await mount(<AlarmHistoryList from={from} to={to} />, hmi);
       await m.settle();
-      expect(m.container.textContent).toContain("70 changes");
+      expect(m.container.textContent).toContain("70 recorded");
       await m.click(m.button("Next"));
       await m.settle();
       expect(m.button("Next").disabled).toBe(true);

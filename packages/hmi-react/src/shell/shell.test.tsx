@@ -21,7 +21,9 @@ const alarm = (over: Partial<Alarm>): Alarm => ({
   ackPending: false,
   ackedAt: null,
   ackedBy: null,
+  ackNote: null,
   originOnline: true,
+  shelve: null,
   ...over,
 });
 

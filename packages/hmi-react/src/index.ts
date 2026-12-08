@@ -27,10 +27,13 @@ export { describeCondition, currentValueText, OP_SYMBOL, type ConditionText } fr
 
 // alarms
 export { AlarmList, type AlarmListProps, type AreaFilter } from "./alarms/AlarmList.tsx";
-export { AlarmHistoryList, journalToCsv, type AlarmHistoryListProps } from "./alarms/AlarmHistoryList.tsx";
+export { AckForm, SHELVE_MINUTES, ShelveForm } from "./alarms/AlarmActions.tsx";
+export { ShelvedAlarmList, type ShelvedAlarmListProps } from "./alarms/ShelvedAlarmList.tsx";
+export { AlarmHistoryList, commandText, journalSubject, journalToCsv, type AlarmHistoryListProps } from "./alarms/AlarmHistoryList.tsx";
 
 // faceplate and commands
 export { Faceplate, type FaceplateProps, type FaceplateTab } from "./faceplate/Faceplate.tsx";
+export { EquipmentNotes } from "./faceplate/EquipmentNotes.tsx";
 export { CommandDialog, type CommandDialogProps } from "./faceplate/CommandDialog.tsx";
 export { CommandButton, type CommandButtonProps } from "./faceplate/CommandButton.tsx";
 

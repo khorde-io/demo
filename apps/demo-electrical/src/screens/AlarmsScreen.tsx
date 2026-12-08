@@ -1,4 +1,4 @@
-import { AlarmIndicator, AlarmList, alarmIndication, useAlarms, useHmi, useI18n } from "@khorde/hmi-react";
+import { AckForm, AlarmIndicator, AlarmList, ShelvedAlarmList, ShelveForm, alarmIndication, useAlarms, useI18n } from "@khorde/hmi-react";
 import { useState } from "react";
 import { focusOf, type PageId } from "../navigation.ts";
 
@@ -18,12 +18,16 @@ function equipmentOf(name: string, area: string): string | null {
   return focusOf(area) ? area : null;
 }
 
-/** L4: the live list with a detail panel. Ack here; the history is the event log. */
+/**
+ * L4: the live list with a detail panel, and the shelved alarms under it.
+ * Acknowledge (with a note) and shelve here; the history is the event log.
+ */
 export function AlarmsScreen({ onNavigate }: { onNavigate: (page: PageId, focus?: string) => void }) {
   const i18n = useI18n();
-  const { alarms: store, auth } = useHmi();
   const { alarms } = useAlarms();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Bumped after a shelve, so the shelved list reads the hub again.
+  const [shelves, setShelves] = useState(0);
   const selected = alarms.find((a) => a.instanceId === selectedId) ?? null;
   const equipment = selected ? equipmentOf(selected.name, selected.area) : null;
 
@@ -31,6 +35,8 @@ export function AlarmsScreen({ onNavigate }: { onNavigate: (page: PageId, focus?
     <div className="page page--alarms">
       <section className="page-panel">
         <AlarmList areas={AREAS} selectedId={selectedId} onSelect={(a) => setSelectedId(a.instanceId)} />
+        <h2 className="eyebrow">Shelved</h2>
+        <ShelvedAlarmList refreshKey={shelves} />
       </section>
       <aside className="page-panel" aria-label="Selected alarm">
         {selected ? (
@@ -60,14 +66,24 @@ export function AlarmsScreen({ onNavigate }: { onNavigate: (page: PageId, focus?
                 {i18n.t(`alarm.state.${selected.state}`)}
                 {!selected.originOnline && ` (${i18n.t("alarm.lastKnown")})`} · {selected.ackPending ? i18n.t("alarm.ackPending") : selected.acked ? i18n.t("alarm.acked") : i18n.t("alarm.unacked")}
               </dd>
+              {selected.ackNote && (
+                <>
+                  <dt>Ack note</dt>
+                  <dd>{selected.ackNote}</dd>
+                </>
+              )}
             </dl>
             <p className="note">The text comes from the project dictionary, keyed by alarm name and condition. The API sends only the identifiers.</p>
+            <AckForm key={`ack-${selected.instanceId}`} alarm={selected} />
+            <ShelveForm
+              key={`shelve-${selected.instanceId}`}
+              alarm={selected}
+              onShelved={() => {
+                setSelectedId(null);
+                setShelves((n) => n + 1);
+              }}
+            />
             <div className="detail-actions">
-              {!selected.acked && auth?.can("ackAlarm") && (
-                <button type="button" className="kh-btn kh-btn--primary" onClick={() => void store?.ack(selected.instanceId)}>
-                  Acknowledge
-                </button>
-              )}
               {equipment && (
                 <button type="button" className="kh-btn" onClick={() => onNavigate(equipment.startsWith("vds.wf.") ? "windfarm" : "substation", equipment)}>
                   Show {i18n.equipmentName(equipment)}

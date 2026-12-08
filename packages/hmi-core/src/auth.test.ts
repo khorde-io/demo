@@ -44,6 +44,13 @@ describe("roles", () => {
     expect(permissionsFor(new Set([SCADA_ROLES.viewer, SCADA_ROLES.alarmAck])).can("ackAlarm")).toBe(true);
   });
 
+  it("allows shelving only with the shelve role, and writing notes to operators", () => {
+    expect(permissionsFor(new Set([SCADA_ROLES.operator])).can("shelveAlarm")).toBe(false);
+    expect(permissionsFor(new Set([SCADA_ROLES.viewer, SCADA_ROLES.alarmShelve])).can("shelveAlarm")).toBe(true);
+    expect(permissionsFor(new Set([SCADA_ROLES.viewer])).can("writeNotes")).toBe(false);
+    expect(permissionsFor(new Set([SCADA_ROLES.operator])).can("writeNotes")).toBe(true);
+  });
+
   it("requests the SCADA audience and role scopes", () => {
     expect(requiredScopes("khorde_scada")).toContain("urn:zitadel:iam:org:project:id:khorde_scada:aud");
     expect(requiredScopes("khorde_scada")).toContain("urn:zitadel:iam:org:projects:roles");

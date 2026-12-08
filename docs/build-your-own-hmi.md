@@ -33,7 +33,8 @@ The same build runs against any backend: the URLs are read at startup from
 - Register the HMI as an OIDC app (PKCE, public client) in the identity
   provider, with your app's URL as redirect and post-logout URI.
 - Give users the roles they need: `ScadaViewer` to see, `ScadaOperator` to
-  command, `ScadaAlarmAck` to acknowledge, `ScadaInterlockBypass` to bypass.
+  command and write equipment notes, `ScadaAlarmAck` to acknowledge,
+  `ScadaAlarmShelve` to shelve, `ScadaInterlockBypass` to bypass.
   Roles only decide what the UI offers; the API checks them again.
 - The demo ships `public/config.example.json` (local hub) and
   `config.saas.example.json`. Keep the real `config.json` out of git.

@@ -1,14 +1,18 @@
 /**
  * An in-memory `ScadaBackend` that behaves like the real one where the HMI can
  * tell: subscriptions deliver cached values first, interlocks are evaluated,
- * commands go through the request states, alarms keep instance ids. Used by the
- * tests and to run the demo without a hub.
+ * commands go through the request states, alarms keep instance ids. Shelving
+ * follows the hub too: a shelved alarm leaves the active list, ends at its time
+ * (or, one-shot, when the alarm returns), and shows again unacknowledged if it
+ * is still active. Notes, commands and every alarm change land in the journal.
+ * Used by the tests and to run the demo without a hub.
  */
 
-import type { ActiveAlarmChange, CommandRequest, HeartbeatKind, ScadaBackend, Sink } from "../backend.ts";
+import type { ActiveAlarmChange, CommandRequest, HeartbeatKind, ScadaBackend, ShelveRequest, Sink } from "../backend.ts";
 import type { ConnectionState } from "../graphql/transport.ts";
 import { evaluate, expandRefs, type Expression } from "../interlocks.ts";
 import {
+  NOTE_MAX_CHARS,
   PRIORITY_BY_SEVERITY,
   parsePointId,
   pointId,
@@ -17,6 +21,7 @@ import {
   type AlarmJournalEntry,
   type AlarmJournalKind,
   type AlarmSeverity,
+  type AlarmShelve,
   type CommandKey,
   type Connectivity,
   type Heartbeat,
@@ -24,11 +29,15 @@ import {
   type InterlockState,
   type Measurement,
   type MeasurementType,
+  type Note,
   type PointId,
   type PointRawValue,
   type Quality,
   type RequestState,
   type RequestUpdate,
+  type ShelvedAlarm,
+  type ShelveResult,
+  type UnshelveCause,
 } from "../model.ts";
 import { matchAny, pathMatcher } from "../paths.ts";
 import type { Page, PageRequest } from "../pages.ts";
@@ -114,6 +123,27 @@ const uuid = () => {
 
 const defer = (fn: () => void) => queueMicrotask(fn);
 
+/** The longest shelve the mock's policy allows, and how long a one-shot shelve lasts at most. */
+export const MOCK_SHELVE_MAX_SECONDS = 8 * 3600;
+
+/** A journal row with every optional field empty: each kind fills in its own. */
+const JOURNAL_ROW = {
+  condition: "",
+  state: null,
+  severity: null,
+  priority: null,
+  value: null,
+  acked: false,
+  ackedAt: null,
+  ackedBy: null,
+  actor: null,
+  note: null,
+  shelveMode: null,
+  shelvedUntil: null,
+  unshelveCause: null,
+  command: null,
+} satisfies Partial<AlarmJournalEntry>;
+
 /** One page of already-ordered rows; the cursor is an offset. */
 function page<T>(rows: readonly T[], request: PageRequest): Page<T> {
   const start = request.after ? Number(request.after) : 0;
@@ -149,6 +179,11 @@ export function createMockBackend(options: MockBackendOptions = {}): MockBackend
 
   const active = new Map<string, Alarm>();
   const journal: AlarmJournalEntry[] = [];
+  /** Shelves in place, by alarm key, with the alarm they're on as last seen. */
+  const shelves = new Map<string, { shelve: AlarmShelve; alarm: Alarm; timer: ReturnType<typeof setTimeout> | null }>();
+  /** Every alarm that has alarmed, by key: what a shelve can be put on. */
+  const known = new Map<string, Alarm>();
+  const notes = new Map<string, Note>();
   const alarmSubs = new Set<{ areas: readonly string[]; sink: Sink<ActiveAlarmChange> }>();
 
   const commands = options.commands ?? [];
@@ -179,6 +214,7 @@ export function createMockBackend(options: MockBackendOptions = {}): MockBackend
   /** What a new subscription gets first: every active alarm, then `synced`. */
   const sendSummary = (s: { areas: readonly string[]; sink: Sink<ActiveAlarmChange> }) => {
     for (const alarm of active.values()) {
+      if (shelves.has(alarm.key)) continue;
       if (s.areas.length === 0 || matchAny(s.areas, alarm.area)) defer(() => alarmSubs.has(s) && s.sink.next({ kind: "upsert", alarm }));
     }
     defer(() => alarmSubs.has(s) && s.sink.next({ kind: "synced" }));
@@ -254,22 +290,87 @@ export function createMockBackend(options: MockBackendOptions = {}): MockBackend
       ackPending: false,
       ackedAt: null,
       ackedBy: null,
+      ackNote: null,
       originOnline: true,
+      shelve: shelves.get(`${input.name}/${condition}`)?.shelve ?? null,
     };
   };
 
-  /** Writes the journal row and applies the hub's rule: listed until returned and acknowledged. */
-  const record = (kind: AlarmJournalKind, a: Alarm) => {
+  /** A journal row about an alarm, as it is now. */
+  const alarmRow = (kind: AlarmJournalKind, a: Alarm, extra: Partial<AlarmJournalEntry> = {}): AlarmJournalEntry => {
     const { name, area, condition, instanceId, origin, state, severity, priority, value, acked, ackedAt, ackedBy } = a;
-    journal.push({ timestamp: kind === "ACK" ? (ackedAt ?? now()) : a.stateAt, kind, origin, name, area, condition, instanceId, state, severity, priority, value, acked, ackedAt, ackedBy });
+    return { ...JOURNAL_ROW, timestamp: now(), kind, origin, name, area, condition, instanceId, state, severity, priority, value, acked, ackedAt, ackedBy, ...extra };
+  };
+
+  /**
+   * Writes the journal row and applies the hub's rule: listed until returned
+   * and acknowledged. A shelved alarm is kept but not listed.
+   */
+  const record = (kind: AlarmJournalKind, a: Alarm) => {
+    journal.push(alarmRow(kind, a, { timestamp: kind === "ACK" ? (a.ackedAt ?? now()) : a.stateAt, actor: kind === "ACK" ? a.ackedBy : null, note: kind === "ACK" ? a.ackNote : null }));
+    known.set(a.key, a);
+    const listed = !shelves.has(a.key);
     if (a.state === "Set" || !a.acked) {
-      active.set(instanceId, a);
-      emitAlarmChange(area, { kind: "upsert", alarm: a });
+      active.set(a.instanceId, a);
+      if (listed) emitAlarmChange(a.area, { kind: "upsert", alarm: a });
     } else {
-      active.delete(instanceId);
-      emitAlarmChange(area, { kind: "remove", instanceId });
+      active.delete(a.instanceId);
+      if (listed) emitAlarmChange(a.area, { kind: "remove", instanceId: a.instanceId });
     }
     return a;
+  };
+
+  const activeByKey = (key: string) => [...active.values()].find((a) => a.key === key);
+
+  /**
+   * Ends a shelve. An alarm still `Set` shows again as a new, unacknowledged
+   * occurrence; one that has returned leaves the list.
+   */
+  const endShelve = (key: string, cause: UnshelveCause, note: string | null = null) => {
+    const held = shelves.get(key);
+    if (!held) return;
+    if (held.timer) clearTimeout(held.timer);
+    shelves.delete(key);
+    const live = activeByKey(key);
+    journal.push(alarmRow("UNSHELVE", live ?? held.alarm, { actor: cause === "OPERATOR" ? actor().display : null, note, shelveMode: held.shelve.mode, shelvedUntil: held.shelve.until, unshelveCause: cause }));
+    if (!live) return;
+    active.delete(live.instanceId);
+    if (live.state !== "Set") return;
+    const again: Alarm = { ...live, instanceId: uuid(), setAt: now(), stateAt: now(), acked: false, ackPending: false, ackedAt: null, ackedBy: null, ackNote: null, shelve: null };
+    active.set(again.instanceId, again);
+    emitAlarmChange(again.area, { kind: "upsert", alarm: again });
+  };
+
+  const shelve = (key: string, req: ShelveRequest): ShelveResult => {
+    const alarm = activeByKey(key) ?? known.get(key);
+    if (!alarm) return { status: "NOT_FOUND", message: null };
+    const reason = req.reason.trim();
+    if (!reason) return { status: "NOT_ALLOWED", message: "A reason is required" };
+    const seconds = req.mode === "TIMED" ? (req.durationSeconds ?? 0) : MOCK_SHELVE_MAX_SECONDS;
+    if (seconds <= 0 || seconds > MOCK_SHELVE_MAX_SECONDS) return { status: "NOT_ALLOWED", message: `A shelve lasts at most ${MOCK_SHELVE_MAX_SECONDS / 3600} h` };
+    if (req.mode === "ONE_SHOT" && alarm.state !== "Set") return { status: "NOT_ALLOWED", message: "A one-shot shelve is for an active alarm" };
+    const previous = shelves.get(key);
+    if (previous?.timer) clearTimeout(previous.timer);
+    const at = now();
+    const s: AlarmShelve = { id: uuid(), mode: req.mode, until: new Date(at.getTime() + seconds * 1000), shelvedAt: at, shelvedBy: actor().display, reason };
+    const timer = setTimeout(() => shelves.get(key)?.shelve.id === s.id && endShelve(key, "EXPIRED"), seconds * 1000);
+    shelves.set(key, { shelve: s, alarm, timer });
+    journal.push(alarmRow("SHELVE", alarm, { actor: s.shelvedBy, note: reason, shelveMode: s.mode, shelvedUntil: s.until }));
+    const live = activeByKey(key);
+    if (live) {
+      active.set(live.instanceId, { ...live, shelve: s });
+      if (!previous) emitAlarmChange(live.area, { kind: "remove", instanceId: live.instanceId });
+    }
+    return { status: "SHELVED", message: null };
+  };
+
+  const checkNote = (body: string) => {
+    if (!body.trim()) throw new Error("The note is empty");
+    if ([...body].length > NOTE_MAX_CHARS) throw new Error(`The note is longer than ${NOTE_MAX_CHARS} characters`);
+  };
+  const author = () => {
+    const a = actor();
+    return { id: a.id, name: a.display };
   };
 
   const backend: MockBackend = {
@@ -318,18 +419,74 @@ export function createMockBackend(options: MockBackendOptions = {}): MockBackend
     async alarmJournal(query) {
       // Ordered like the hub: by timestamp, then instance id.
       const dir = query.order === "desc" ? -1 : 1;
+      const categories = query.categories ?? [];
+      const wanted = (e: AlarmJournalEntry) => e.kind === "GAP" || categories.length === 0 || categories.includes(e.kind === "COMMAND" ? "command" : "alarm");
       const rows = journal
-        .filter((e) => (!query.from || e.timestamp >= query.from) && (!query.to || e.timestamp <= query.to))
+        .filter((e) => wanted(e) && (!query.from || e.timestamp >= query.from) && (!query.to || e.timestamp <= query.to))
         .sort((a, b) => dir * (a.timestamp.getTime() - b.timestamp.getTime()) || a.instanceId.localeCompare(b.instanceId));
       return page(rows, query);
     },
 
-    async ackAlarm(key, instanceId) {
+    async ackAlarm(key, instanceId, note) {
       const a = active.get(instanceId);
       if (!a || a.key !== key) return "NOT_FOUND";
       if (a.acked) return "ALREADY_ACKED";
-      record("ACK", { ...a, acked: true, ackedAt: now(), ackedBy: actor().display });
+      record("ACK", { ...a, acked: true, ackedAt: now(), ackedBy: actor().display, ackNote: note?.trim() || null });
       return "ACKED";
+    },
+
+    async shelveAlarm(key, req) {
+      return shelve(key, req);
+    },
+
+    async unshelveAlarm(key, shelveId, note) {
+      const held = shelves.get(key);
+      if (!held || (shelveId && held.shelve.id !== shelveId)) return { status: "NOT_SHELVED", message: null };
+      endShelve(key, "OPERATOR", note?.trim() || null);
+      return { status: "UNSHELVED", message: null };
+    },
+
+    async shelvedAlarms(areas) {
+      const out: ShelvedAlarm[] = [];
+      for (const [key, { shelve: s, alarm }] of shelves) {
+        const last = activeByKey(key) ?? alarm;
+        if (areas.length > 0 && !matchAny(areas, last.area)) continue;
+        const { origin, name, area, condition, state, originOnline } = last;
+        out.push({ key, origin, name, area, condition, state, originOnline, shelve: s });
+      }
+      return out;
+    },
+
+    async notes(equipment, measurement) {
+      return [...notes.values()]
+        .filter((n) => n.equipment === equipment && !n.deletedAt && (measurement === undefined || n.measurement === measurement))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    },
+
+    async createNote(equipment, body, measurement) {
+      checkNote(body);
+      const at = now();
+      const note: Note = { id: uuid(), equipment, measurement: measurement ?? null, body, createdBy: author(), createdAt: at, updatedBy: author(), updatedAt: at, deletedAt: null };
+      notes.set(note.id, note);
+      return note;
+    },
+
+    async updateNote(id, body) {
+      checkNote(body);
+      const note = notes.get(id);
+      if (!note || note.deletedAt) throw new Error("No such note");
+      const changed = { ...note, body, updatedBy: author(), updatedAt: now() };
+      notes.set(id, changed);
+      return changed;
+    },
+
+    async deleteNote(id) {
+      const note = notes.get(id);
+      if (!note || note.deletedAt) throw new Error("No such note");
+      const at = now();
+      const deleted = { ...note, updatedBy: author(), updatedAt: at, deletedAt: at };
+      notes.set(id, deleted);
+      return deleted;
     },
 
     async sendCommand(key, request) {
@@ -340,6 +497,18 @@ export function createMockBackend(options: MockBackendOptions = {}): MockBackend
       const list: RequestUpdate[] = [];
       updates.set(id, list);
       const by = actor();
+      journal.push({
+        ...JOURNAL_ROW,
+        timestamp: now(),
+        kind: "COMMAND",
+        origin: "mock",
+        name: key.name,
+        area: key.equipment,
+        instanceId: id,
+        value: request.value ?? null,
+        actor: by.display,
+        command: { agent: key.agent, equipment: key.equipment, value: request.value ?? null, interlockBypassed: request.bypassInterlock },
+      });
       const push = (state: RequestState, msg = "") =>
         list.push({ id, name: key.name, state, msg, timestamp: now(), actorId: by.id, actorDisplay: by.display });
 
@@ -414,7 +583,10 @@ export function createMockBackend(options: MockBackendOptions = {}): MockBackend
     resetAlarm(instanceId) {
       const a = active.get(instanceId);
       if (!a) return undefined;
-      return record("RESET", { ...a, state: "Reset", stateAt: now() });
+      const reset = record("RESET", { ...a, state: "Reset", stateAt: now() });
+      // A one-shot shelve lasts until the alarm returns.
+      if (shelves.get(a.key)?.shelve.mode === "ONE_SHOT") endShelve(a.key, "ONE_SHOT");
+      return reset;
     },
 
     setHeartbeat(kind, id, status) {

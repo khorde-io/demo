@@ -3,7 +3,7 @@ import { buildSchema, parse, validate } from "graphql";
 import { describe, expect, it, vi } from "vitest";
 import { createGraphQLBackend } from "./backend.ts";
 import * as documents from "./documents.ts";
-import { toAlarm, toAlarmChange, toJournalEntry, toMeasurement, toQuality, type RawAlarm } from "./map.ts";
+import { journalKinds, toAlarm, toAlarmChange, toJournalEntry, toMeasurement, toQuality, type RawAlarm } from "./map.ts";
 import { createTransport, GraphQLRequestError, type Transport } from "./transport.ts";
 import { writable } from "../store.ts";
 
@@ -24,7 +24,9 @@ const RAW_ALARM: RawAlarm = {
   ack: "NOT_ACK",
   ackedAt: null,
   ackedBy: null,
+  ackNote: null,
   originOnline: true,
+  shelve: null,
 };
 
 describe("documents", () => {
@@ -173,7 +175,7 @@ describe("GraphQL backend", () => {
     const got = await b.alarmJournal({ from, to, order: "desc", first: 500, after: "c8" });
     expect(calls[0]?.query).toBe(documents.ALARM_JOURNAL);
     expect(calls[0]?.variables).toEqual({
-      filter: { timestamp: { from: from.toISOString(), to: to.toISOString() }, kinds: ["ALARM_SET", "ALARM_RESET", "ALARM_EVENT", "ALARM_ACK", "GAP"] },
+      filter: { timestamp: { from: from.toISOString(), to: to.toISOString() }, kinds: ["ALARM_SET", "ALARM_RESET", "ALARM_EVENT", "ALARM_ACK", "ALARM_SHELVE", "ALARM_UNSHELVE", "COMMAND_ISSUED", "GAP"] },
       order: "DESC",
       first: 500,
       after: "c8",
@@ -187,6 +189,50 @@ describe("GraphQL backend", () => {
     const b = createGraphQLBackend(t);
     await expect(b.ackAlarm("k1", "i1")).resolves.toBe("PENDING");
     expect(calls[0]?.query).toBe(documents.ACK_ALARM);
-    expect(calls[0]?.variables).toEqual({ key: "k1", instanceId: "i1" });
+    expect(calls[0]?.variables).toEqual({ key: "k1", instanceId: "i1", note: null });
+  });
+
+  it("acknowledges with a note, trimmed", async () => {
+    const { t, calls } = fakeTransport({ ackAlarm: { status: "ACKED" } });
+    await createGraphQLBackend(t).ackAlarm("k1", "i1", "  checked on site ");
+    expect(calls[0]?.variables).toEqual({ key: "k1", instanceId: "i1", note: "checked on site" });
+  });
+
+  it("asks the journal only for the kinds of the categories, and gaps always", () => {
+    expect(journalKinds(["command"])).toEqual(["COMMAND_ISSUED", "GAP"]);
+    expect(journalKinds(["alarm"])).not.toContain("COMMAND_ISSUED");
+    expect(journalKinds()).toHaveLength(8);
+  });
+
+  it("maps a command row, with its equipment as the area", () => {
+    const e = toJournalEntry({ timestamp: "2026-10-25T01:00:00Z", kind: "COMMAND_ISSUED", origin: "hub", name: "pos.open", id: "r1", actorDisplay: "operator1", note: null, agent: "vds-substation", equipment: "vds.sub.f1.cb", commandValue: null, interlockBypassed: true });
+    expect(e).toMatchObject({ kind: "COMMAND", area: "vds.sub.f1.cb", name: "pos.open", instanceId: "r1", actor: "operator1", priority: null });
+    expect(e.command).toEqual({ agent: "vds-substation", equipment: "vds.sub.f1.cb", value: null, interlockBypassed: true });
+  });
+
+  it("maps a shelve row with its reason and end", () => {
+    const e = toJournalEntry({ timestamp: "2026-10-25T01:00:00Z", kind: "ALARM_SHELVE", origin: "hub", name: "a", id: "i1", actorDisplay: "sup1", note: "sensor fault", area: "vds.sub", condition: "high", state: "Set", severity: "low", ack: "NOT_ACK", shelveMode: "TIMED", shelvedUntil: "2026-10-25T02:00:00Z" });
+    expect(e).toMatchObject({ kind: "SHELVE", actor: "sup1", note: "sensor fault", shelveMode: "TIMED", command: null });
+    expect(e.shelvedUntil?.toISOString()).toBe("2026-10-25T02:00:00.000Z");
+  });
+
+  it("shelves for a duration only when timed, and unshelves a given shelve", async () => {
+    const { t, calls } = fakeTransport({ shelveAlarm: { status: "SHELVED", message: null }, unshelveAlarm: { status: "UNSHELVED", message: null } });
+    const b = createGraphQLBackend(t);
+    await expect(b.shelveAlarm("k1", { mode: "ONE_SHOT", durationSeconds: 60, reason: " flapping " })).resolves.toEqual({ status: "SHELVED", message: null });
+    expect(calls[0]?.variables).toEqual({ key: "k1", mode: "ONE_SHOT", durationSeconds: null, reason: "flapping" });
+    await b.unshelveAlarm("k1", "s1");
+    expect(calls[1]?.variables).toEqual({ key: "k1", shelveId: "s1", note: null });
+  });
+
+  it("reads and writes equipment notes", async () => {
+    const raw = { id: "n1", equipment: "vds.sub.tr1", measurement: null, body: "Oil sample due", createdBy: { id: "u1", name: "op" }, createdAt: "2026-10-25T01:00:00Z", updatedBy: { id: "u1", name: "op" }, updatedAt: "2026-10-25T01:00:00Z", deletedAt: null };
+    const { t, calls } = fakeTransport({ notes: [raw], createNote: raw });
+    const b = createGraphQLBackend(t);
+    const [note] = await b.notes("vds.sub.tr1");
+    expect(note?.createdAt).toEqual(new Date("2026-10-25T01:00:00Z"));
+    expect(calls[0]?.variables).toEqual({ equipment: "vds.sub.tr1", measurement: null });
+    await b.createNote("vds.sub.tr1", "Oil sample due");
+    expect(calls[1]?.query).toBe(documents.CREATE_NOTE);
   });
 });

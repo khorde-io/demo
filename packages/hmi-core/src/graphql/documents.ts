@@ -5,11 +5,13 @@
  */
 
 const MEASUREMENT = "name equipment timestamp type value quality";
-const ACTIVE_ALARM =
-  "key origin name area condition instanceId state severity value setAt stateAt ack ackedAt ackedBy originOnline";
-// A gap row has only the common fields; an alarm row adds the alarm's state.
-const JOURNAL_ENTRY =
-  "timestamp kind origin name id ... on AlarmJournalEvent { area condition state value severity ack ackedAt ackedBy }";
+const SHELVE = "id mode until shelvedAt shelvedBy reason";
+const ACTIVE_ALARM = `key origin name area condition instanceId state severity value setAt stateAt ack ackedAt ackedBy ackNote originOnline shelve { ${SHELVE} }`;
+const NOTE = "id equipment measurement body createdBy { id name } createdAt updatedBy { id name } updatedAt deletedAt";
+// A gap row has only the common fields; an alarm row adds the alarm's state, a command row the command.
+const JOURNAL_ENTRY = `timestamp kind origin name id actorDisplay note
+  ... on AlarmJournalEvent { area condition state value severity ack ackedAt ackedBy shelveMode shelvedUntil unshelveCause }
+  ... on CommandJournalEvent { agent equipment commandValue: value interlockBypassed }`;
 
 export const MEAS_BY_PATHS = /* GraphQL */ `
   subscription MeasByPaths($paths: [String!]!) {
@@ -51,7 +53,7 @@ export const ACTIVE_ALARM_CHANGES = /* GraphQL */ `
   }
 `;
 
-/** The alarm journal: the event journal's rows for alarm changes and lost events. */
+/** The event journal: alarm changes, commands and lost events, as the filter asks. */
 export const ALARM_JOURNAL = /* GraphQL */ `
   query AlarmJournal($filter: EventFilter, $order: HistOrder!, $first: Int!, $after: String) {
     eventJournal(filter: $filter, order: $order, first: $first, after: $after) {
@@ -62,8 +64,50 @@ export const ALARM_JOURNAL = /* GraphQL */ `
 `;
 
 export const ACK_ALARM = /* GraphQL */ `
-  mutation AckAlarm($key: ID!, $instanceId: UUID!) {
-    ackAlarm(key: $key, instanceId: $instanceId) { status }
+  mutation AckAlarm($key: ID!, $instanceId: UUID!, $note: String) {
+    ackAlarm(key: $key, instanceId: $instanceId, note: $note) { status }
+  }
+`;
+
+export const SHELVE_ALARM = /* GraphQL */ `
+  mutation ShelveAlarm($key: ID!, $mode: ShelveMode!, $durationSeconds: Int, $reason: String!) {
+    shelveAlarm(key: $key, mode: $mode, durationSeconds: $durationSeconds, reason: $reason) { status message }
+  }
+`;
+
+export const UNSHELVE_ALARM = /* GraphQL */ `
+  mutation UnshelveAlarm($key: ID!, $shelveId: UUID, $note: String) {
+    unshelveAlarm(key: $key, shelveId: $shelveId, note: $note) { status message }
+  }
+`;
+
+export const SHELVED_ALARMS = /* GraphQL */ `
+  query ShelvedAlarms($areas: [String!]!) {
+    shelvedAlarms(areas: $areas) { key origin name area condition state originOnline shelve { ${SHELVE} } }
+  }
+`;
+
+export const NOTES = /* GraphQL */ `
+  query Notes($equipment: String!, $measurement: String) {
+    notes(equipment: $equipment, measurement: $measurement) { ${NOTE} }
+  }
+`;
+
+export const CREATE_NOTE = /* GraphQL */ `
+  mutation CreateNote($equipment: String!, $measurement: String, $body: String!) {
+    createNote(equipment: $equipment, measurement: $measurement, body: $body) { ${NOTE} }
+  }
+`;
+
+export const UPDATE_NOTE = /* GraphQL */ `
+  mutation UpdateNote($id: ID!, $body: String!) {
+    updateNote(id: $id, body: $body) { ${NOTE} }
+  }
+`;
+
+export const DELETE_NOTE = /* GraphQL */ `
+  mutation DeleteNote($id: ID!) {
+    deleteNote(id: $id) { ${NOTE} }
   }
 `;
 

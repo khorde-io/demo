@@ -1,6 +1,6 @@
 /**
  * The faceplate for whatever is in focus: a bay (with its switching devices),
- * a transformer or a turbine. Built on the library's `Faceplate` frame and
+ * a transformer or a turbine, each with a Notes tab. Built on the library's `Faceplate` frame and
  * `CommandDialog`; this file only decides what each one shows.
  */
 
@@ -11,6 +11,7 @@ import {
   BoundDisconnector,
   BoundEarthingSwitch,
   CommandDialog,
+  EquipmentNotes,
   Faceplate,
   SymbolSvg,
   useHmi,
@@ -321,9 +322,11 @@ export function EquipmentFaceplate({ focus, onClose }: { focus: Focus; onClose: 
   const [tab, setTab] = useState(focus.kind === "bay" && focus.device ? "control" : "overview");
   const cmd = useCommandState(null);
   const c = content(focus, i18n, cmd);
+  // Every piece of equipment can carry notes for the next shift.
+  const tabs = [...c.tabs, { id: "notes", label: "Notes", content: <EquipmentNotes key={focus.id} equipment={focus.id} /> }];
   return (
     <>
-      <Faceplate eyebrow={c.eyebrow} title={c.title} subtitle={c.subtitle} tabs={c.tabs} activeTab={tab} onTabChange={setTab} onClose={onClose} />
+      <Faceplate eyebrow={c.eyebrow} title={c.title} subtitle={c.subtitle} tabs={tabs} activeTab={tab} onTabChange={setTab} onClose={onClose} />
       {cmd.dialog && (
         <CommandDialog
           command={commandKey(cmd.dialog.spec)}

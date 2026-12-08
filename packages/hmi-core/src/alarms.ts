@@ -11,10 +11,10 @@
  * The first change after a quiet moment is published at once.
  */
 
-import type { ScadaBackend } from "./backend.ts";
+import type { ScadaBackend, ShelveRequest } from "./backend.ts";
 import { collectPages } from "./pages.ts";
 import type { Permissions } from "./commands.ts";
-import type { Alarm, AlarmJournalEntry, AlarmPriority } from "./model.ts";
+import type { Alarm, AlarmJournalEntry, AlarmPriority, JournalCategory, ShelvedAlarm, ShelveResult } from "./model.ts";
 import { matchAny } from "./paths.ts";
 import { writable, type Readable, type Unsubscribe } from "./store.ts";
 
@@ -42,7 +42,9 @@ export interface AlarmStore extends Readable<AlarmSnapshot> {
   start(): Promise<void>;
   stop(): void;
   /** Resolves to whether the hub took the ack; the list changes when the hub reports it. */
-  ack(instanceId: string): Promise<boolean>;
+  ack(instanceId: string, note?: string): Promise<boolean>;
+  /** Shelves the alarm; it leaves the list when the hub reports it. */
+  shelve(instanceId: string, request: ShelveRequest): Promise<ShelveResult>;
   /** Acknowledges several alarms; resolves to the ids the hub took. */
   ackMany(instanceIds: readonly string[]): Promise<string[]>;
 }
@@ -50,7 +52,7 @@ export interface AlarmStore extends Readable<AlarmSnapshot> {
 export interface AlarmStoreOptions {
   /** Alarm areas to follow (wildcards allowed); empty means every area. */
   areas?: readonly string[];
-  /** When given, `ack` refuses without asking the backend if the user may not acknowledge. */
+  /** When given, `ack` and `shelve` refuse without asking the backend if the user may not. */
   permissions?: Permissions;
   /** Least time between published lists, ms; 0 publishes every change. Default 250. */
   publishEveryMs?: number;
@@ -95,6 +97,8 @@ export interface AlarmFilter {
   /** Matched against area, name and condition, and any extra text (e.g. translated). */
   text?: string;
   textOf?(alarm: Pick<Alarm, "area" | "name" | "condition">): string;
+  /** Journal only, and applied by the hub: which kinds of rows to read. Empty or omitted means all. */
+  categories?: readonly JournalCategory[];
 }
 
 /** What a filter looks at, which active alarms and journal rows both have. */
@@ -175,10 +179,10 @@ export function createAlarmStore(backend: ScadaBackend, options: AlarmStoreOptio
       }, wait);
   };
 
-  const send = async (instanceId: string) => {
+  const send = async (instanceId: string, note?: string) => {
     const alarm = alarms.get(instanceId);
     if (!alarm) return false;
-    return (await backend.ackAlarm(alarm.key, alarm.instanceId)) !== "NOT_FOUND";
+    return (await backend.ackAlarm(alarm.key, alarm.instanceId, note)) !== "NOT_FOUND";
   };
 
   return {
@@ -241,14 +245,21 @@ export function createAlarmStore(backend: ScadaBackend, options: AlarmStoreOptio
       settleStart?.();
     },
 
-    async ack(instanceId) {
+    async ack(instanceId, note) {
       if (options.permissions && !options.permissions.can("ackAlarm")) return false;
-      return send(instanceId);
+      return send(instanceId, note);
+    },
+
+    async shelve(instanceId, request) {
+      if (options.permissions && !options.permissions.can("shelveAlarm")) return { status: "NOT_ALLOWED", message: null };
+      const alarm = alarms.get(instanceId);
+      if (!alarm) return { status: "NOT_FOUND", message: null };
+      return backend.shelveAlarm(alarm.key, request);
     },
 
     async ackMany(ids) {
       if (options.permissions && !options.permissions.can("ackAlarm")) return [];
-      const results = await Promise.allSettled(ids.map(send));
+      const results = await Promise.allSettled(ids.map((id) => send(id)));
       return ids.filter((_, i) => {
         const r = results[i];
         return r?.status === "fulfilled" && r.value;
@@ -263,8 +274,9 @@ const keepJournalEntry = (e: AlarmJournalEntry, filter: AlarmFilter) => e.kind =
 export interface AlarmJournalReader {
   /**
    * Reads on until at least `count` rows match or the journal ends, and resolves
-   * to what is read so far. The hub filters by time only, so a narrow filter may
-   * read several pages to fill one screen. A failed read can be asked for again.
+   * to what is read so far. The hub filters by time and category only, so a
+   * narrow filter may read several pages to fill one screen. A failed read can
+   * be asked for again.
    */
   readUntil(count: number): Promise<{ rows: readonly AlarmJournalEntry[]; done: boolean }>;
   /** Stops reading, for when nobody wants the rows any more. */
@@ -290,7 +302,7 @@ export function createAlarmJournalReader(
     async readUntil(count) {
       const wanted = () => !done && !cancelled && rows.length < count;
       while (wanted()) {
-        const page = await backend.alarmJournal({ ...range, order: "desc", first: pageSize, ...(after ? { after } : {}) });
+        const page = await backend.alarmJournal({ ...range, order: "desc", first: pageSize, categories: filter.categories ?? [], ...(after ? { after } : {}) });
         rows.push(...page.items.filter((e) => keepJournalEntry(e, filter)));
         after = page.next ?? undefined;
         done = !after;
@@ -314,6 +326,12 @@ export async function loadAlarmHistory(
   filter: AlarmFilter = {},
   { pageSize = 5_000, maxRows = 50_000 }: { pageSize?: number; maxRows?: number } = {},
 ): Promise<AlarmJournalEntry[]> {
-  const all = await collectPages((page) => backend.alarmJournal({ ...range, order: "desc", ...page }), { pageSize, maxRows });
+  const all = await collectPages((page) => backend.alarmJournal({ ...range, order: "desc", categories: filter.categories ?? [], ...page }), { pageSize, maxRows });
   return all.filter((e) => keepJournalEntry(e, filter));
+}
+
+/** Shelved alarms, the most recently shelved first. A query, not a subscription: read it again after a change. */
+export async function loadShelvedAlarms(backend: ScadaBackend, areas: readonly string[] = []): Promise<ShelvedAlarm[]> {
+  const list = await backend.shelvedAlarms(areas);
+  return list.sort((a, b) => b.shelve.shelvedAt.getTime() - a.shelve.shelvedAt.getTime());
 }

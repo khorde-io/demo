@@ -7,23 +7,34 @@ const RANGES = [
   { id: "24h", label: "Last 24 h", ms: 24 * 3600e3 },
 ] as const;
 
+const KINDS = [
+  { id: "all", label: "Everything", categories: undefined },
+  { id: "alarm", label: "Alarms", categories: ["alarm"] },
+  { id: "command", label: "Commands", categories: ["command"] },
+] as const;
+
 const AREAS = [
   { id: "all", label: "All areas", areas: undefined },
   { id: "sub", label: "Substation", areas: ["vds.sub.>"] },
   { id: "wf", label: "Wind farm", areas: ["vds.wf.>"] },
 ] as const;
 
-/** L4: every alarm change in a time range, read-only. The range is fixed when picked, not sliding. */
+/**
+ * L4: what happened in a time range, read-only: alarm changes, acks, shelves
+ * and commands sent. The range is fixed when picked, not sliding.
+ */
 export function EventsScreen() {
   const [range, setRange] = useState<(typeof RANGES)[number]["id"]>("1h");
   const [area, setArea] = useState<(typeof AREAS)[number]["id"]>("all");
+  const [kind, setKind] = useState<(typeof KINDS)[number]["id"]>("all");
   const [now, setNow] = useState(() => Date.now());
   const ms = RANGES.find((r) => r.id === range)?.ms ?? 3600e3;
   const span = useMemo(() => ({ from: new Date(now - ms), to: new Date(now + 60e3) }), [now, ms]);
   const filter = useMemo(() => {
     const areas = AREAS.find((a) => a.id === area)?.areas;
-    return areas ? { areas: [...areas] } : {};
-  }, [area]);
+    const categories = KINDS.find((k) => k.id === kind)?.categories;
+    return { ...(areas ? { areas: [...areas] } : {}), ...(categories ? { categories: [...categories] } : {}) };
+  }, [area, kind]);
   const pick = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
     setNow(Date.now());
@@ -37,6 +48,13 @@ export function EventsScreen() {
             {RANGES.map((r) => (
               <button key={r.id} type="button" aria-pressed={range === r.id} onClick={() => pick(setRange)(r.id)}>
                 {r.label}
+              </button>
+            ))}
+          </div>
+          <div className="kh-seg" role="group" aria-label="Kind">
+            {KINDS.map((k) => (
+              <button key={k.id} type="button" aria-pressed={kind === k.id} onClick={() => pick(setKind)(k.id)}>
+                {k.label}
               </button>
             ))}
           </div>

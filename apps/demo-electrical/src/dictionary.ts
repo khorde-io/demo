@@ -66,9 +66,21 @@ export function alarmTexts(plant: Plant, alarms: readonly AlarmDef[] = plant.ala
   return out;
 }
 
+/** What each command does, for the event log. Keys are the command names with `_` for `.`. */
+const COMMAND_NAMES: Dictionary = {
+  pos_open: "Open",
+  pos_close: "Close",
+  tap_raise: "Raise tap",
+  tap_lower: "Lower tap",
+  start: "Start",
+  stop: "Stop",
+  reset: "Reset",
+  curtail_setpoint: "Curtailment setpoint",
+};
+
 export function projectCatalog(plant: Plant): Catalog {
   return {
-    messages: { alarms: alarmTexts(plant) },
+    messages: { alarms: alarmTexts(plant), commandName: COMMAND_NAMES },
     equipment: Object.fromEntries(Object.entries(plant.labels).map(([id, label]) => [id, shortName(label)])),
     states: {
       "**::pos": { "0": "Open", "1": "Closed", "2": "Intermediate", "3": "Invalid" },

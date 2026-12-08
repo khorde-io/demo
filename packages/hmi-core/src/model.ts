@@ -83,16 +83,78 @@ export interface Alarm {
   ackPending: boolean;
   ackedAt: Date | null;
   ackedBy: string | null;
+  /** What the operator wrote when acknowledging, if anything. */
+  ackNote: string | null;
   /** False when the owner is out of reach: this is its last known state. */
   originOnline: boolean;
+  /** Set while the alarm is shelved. Shelved alarms leave the active list. */
+  shelve: AlarmShelve | null;
 }
 
 export type AckStatus = "ACKED" | "ALREADY_ACKED" | "PENDING" | "NOT_FOUND";
 
-/** `GAP` says events were lost during an outage; its alarm fields are empty. */
-export type AlarmJournalKind = "SET" | "RESET" | "EVENT" | "ACK" | "GAP";
+/** `TIMED` ends at a fixed time; `ONE_SHOT` when the alarm returns to normal (or at the longest time allowed). */
+export type ShelveMode = "TIMED" | "ONE_SHOT";
 
-/** One row of the alarm journal: one change of an alarm, as it was at that moment. */
+/** A shelve (ISA-18.2): the alarm is still evaluated and journaled, but out of the active list until it ends. */
+export interface AlarmShelve {
+  /** Pass it to `unshelveAlarm` to end this shelve only. */
+  id: string;
+  mode: ShelveMode;
+  /** When it ends at the latest. */
+  until: Date;
+  shelvedAt: Date;
+  shelvedBy: string;
+  reason: string;
+}
+
+/** An alarm subcondition that is shelved, whether it is active or not. */
+export interface ShelvedAlarm {
+  key: string;
+  origin: string;
+  name: string;
+  area: string;
+  condition: string;
+  state: AlarmState;
+  shelve: AlarmShelve;
+  originOnline: boolean;
+}
+
+/** `PENDING`: queued for an owner site out of reach. `NOT_ALLOWED`: the alarm's shelving policy refuses it. */
+export type ShelveStatus = "SHELVED" | "UNSHELVED" | "NOT_SHELVED" | "PENDING" | "NOT_ALLOWED" | "NOT_FOUND";
+
+export interface ShelveResult {
+  status: ShelveStatus;
+  /** Why, on `NOT_ALLOWED`. */
+  message: string | null;
+}
+
+export type UnshelveCause = "OPERATOR" | "EXPIRED" | "ONE_SHOT";
+
+/**
+ * What a journal row records. Alarm changes, then `COMMAND` (an operator sent
+ * a command) and `GAP` (events were lost during an outage; its alarm fields
+ * are empty).
+ */
+export type AlarmJournalKind = "SET" | "RESET" | "EVENT" | "ACK" | "SHELVE" | "UNSHELVE" | "COMMAND" | "GAP";
+
+/** Rows of the journal to read: alarm changes, commands, or both. `GAP` rows always come. */
+export type JournalCategory = "alarm" | "command";
+
+/** The command a `COMMAND` row records. */
+export interface JournalCommand {
+  agent: string;
+  equipment: string;
+  /** For an analogical command; null for a discrete one. */
+  value: number | null;
+  interlockBypassed: boolean;
+}
+
+/**
+ * One row of the event journal, as it was at that moment: an alarm change, a
+ * command or a gap. A `COMMAND` row has the command's name and its equipment
+ * as `area`, so the same filters apply; its alarm fields are empty.
+ */
 export interface AlarmJournalEntry {
   timestamp: Date;
   kind: AlarmJournalKind;
@@ -100,6 +162,7 @@ export interface AlarmJournalEntry {
   name: string;
   area: string;
   condition: string;
+  /** The alarm instance, or the command's request id. */
   instanceId: string;
   state: AlarmState | null;
   severity: AlarmSeverity | null;
@@ -108,7 +171,39 @@ export interface AlarmJournalEntry {
   acked: boolean;
   ackedAt: Date | null;
   ackedBy: string | null;
+  /** Who caused the row: who acknowledged, shelved, unshelved or sent the command. */
+  actor: string | null;
+  /** The operator's note: with an ack or unshelve, the reason for a shelve, a command's annotation. */
+  note: string | null;
+  /** How a shelve ends and when, on `SHELVE` and `UNSHELVE` rows. */
+  shelveMode: ShelveMode | null;
+  shelvedUntil: Date | null;
+  /** Why a shelve ended, on an `UNSHELVE` row. */
+  unshelveCause: UnshelveCause | null;
+  command: JournalCommand | null;
 }
+
+/** Who wrote or changed a note. */
+export interface NoteAuthor {
+  id: string;
+  name: string;
+}
+
+/** A note on a piece of equipment (or one of its measurements), kept by the hub. */
+export interface Note {
+  id: string;
+  equipment: string;
+  measurement: string | null;
+  body: string;
+  createdBy: NoteAuthor;
+  createdAt: Date;
+  updatedBy: NoteAuthor;
+  updatedAt: Date;
+  deletedAt: Date | null;
+}
+
+/** The hub's limit on a note's length, in characters. */
+export const NOTE_MAX_CHARS = 4000;
 
 export interface CommandKey {
   agent: string;

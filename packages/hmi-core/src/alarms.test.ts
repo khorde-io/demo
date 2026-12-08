@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { createAlarmJournalReader, createAlarmStore as createStore, filterAlarms, loadAlarmHistory, sortAlarms, type AlarmStoreOptions } from "./alarms.ts";
+import { createAlarmJournalReader, createAlarmStore as createStore, filterAlarms, loadAlarmHistory, loadShelvedAlarms, sortAlarms, type AlarmStoreOptions } from "./alarms.ts";
 import type { ActiveAlarmChange, Sink } from "./backend.ts";
 import { createMockBackend } from "./mock/backend.ts";
 import type { Alarm } from "./model.ts";
-import { feederBay, tick } from "./test-fixtures.ts";
+import { CB, feederBay, tick } from "./test-fixtures.ts";
 
 const alarm = (over: Partial<Alarm>): Alarm => ({
   key: "tr2_oil_temp/high",
@@ -22,7 +22,9 @@ const alarm = (over: Partial<Alarm>): Alarm => ({
   ackPending: false,
   ackedAt: null,
   ackedBy: null,
+  ackNote: null,
   originOnline: true,
+  shelve: null,
   ...over,
 });
 
@@ -162,8 +164,8 @@ describe("alarm store", () => {
     await tick();
     expect(store.get().alarms[0]?.state).toBe("Reset");
     const spy = vi.spyOn(backend, "ackAlarm");
-    await expect(store.ack(a.instanceId)).resolves.toBe(true);
-    expect(spy).toHaveBeenCalledWith(a.key, a.instanceId);
+    await expect(store.ack(a.instanceId, "checked on site")).resolves.toBe(true);
+    expect(spy).toHaveBeenCalledWith(a.key, a.instanceId, "checked on site");
     await tick();
     expect(store.get().alarms).toHaveLength(0);
   });
@@ -349,7 +351,7 @@ describe("loadAlarmHistory", () => {
 
   it("keeps a gap whatever the filter", async () => {
     const backend = createMockBackend(feederBay());
-    const row = { timestamp: new Date(1000), origin: "site-1", name: "", area: "", condition: "", instanceId: "0", state: null, severity: null, priority: null, value: null, acked: false, ackedAt: null, ackedBy: null };
+    const row = { timestamp: new Date(1000), origin: "site-1", name: "", area: "", condition: "", instanceId: "0", state: null, severity: null, priority: null, value: null, acked: false, ackedAt: null, ackedBy: null, actor: null, note: null, shelveMode: null, shelvedUntil: null, unshelveCause: null, command: null };
     vi.spyOn(backend, "alarmJournal").mockResolvedValue({
       items: [
         { ...row, kind: "GAP" },
@@ -483,5 +485,92 @@ describe("filterAlarms", () => {
     expect(filterAlarms(list, { text: "SF6" }).map((a) => a.instanceId)).toEqual(["3"]);
     expect(filterAlarms(list, { text: "converter fault", textOf: (a) => (a.name === "wtg14_converter" ? "Converter fault trip" : "") }))
       .toHaveLength(1);
+  });
+});
+
+describe("shelving", () => {
+  const raise = (backend: ReturnType<typeof createMockBackend>) => backend.raiseAlarm({ name: "gearbox", area: "vds.wf.f1", severity: "low" });
+
+  it("takes a shelved alarm out of the list and brings it back, unacknowledged, when unshelved", async () => {
+    const backend = createMockBackend(feederBay());
+    const store = createStore(backend, { publishEveryMs: 0 });
+    await store.start();
+    const a = raise(backend);
+    await backend.ackAlarm(a.key, a.instanceId);
+    await tick();
+    await expect(store.shelve(a.instanceId, { mode: "TIMED", durationSeconds: 3600, reason: "sensor fault" })).resolves.toEqual({ status: "SHELVED", message: null });
+    await tick();
+    expect(store.get().alarms).toHaveLength(0);
+    const [shelved] = await loadShelvedAlarms(backend);
+    expect(shelved?.shelve).toMatchObject({ mode: "TIMED", reason: "sensor fault" });
+    await expect(backend.unshelveAlarm(a.key, shelved?.shelve.id)).resolves.toMatchObject({ status: "UNSHELVED" });
+    await tick();
+    expect(store.get().alarms.map((x) => [x.key, x.acked])).toEqual([[a.key, false]]);
+    expect(await loadShelvedAlarms(backend)).toEqual([]);
+    store.stop();
+  });
+
+  it("ends a one-shot shelve when the alarm returns", async () => {
+    const backend = createMockBackend(feederBay());
+    const a = raise(backend);
+    await backend.shelveAlarm(a.key, { mode: "ONE_SHOT", reason: "known trip" });
+    backend.resetAlarm(a.instanceId);
+    expect(await loadShelvedAlarms(backend)).toEqual([]);
+    const page = await backend.alarmJournal({ categories: ["alarm"] });
+    expect(page.items.map((e) => [e.kind, e.unshelveCause])).toContainEqual(["UNSHELVE", "ONE_SHOT"]);
+  });
+
+  it("refuses a shelve without a reason, or longer than the policy allows", async () => {
+    const backend = createMockBackend(feederBay());
+    const a = raise(backend);
+    await expect(backend.shelveAlarm(a.key, { mode: "TIMED", durationSeconds: 60, reason: " " })).resolves.toMatchObject({ status: "NOT_ALLOWED" });
+    await expect(backend.shelveAlarm(a.key, { mode: "TIMED", durationSeconds: 9 * 3600, reason: "long" })).resolves.toMatchObject({ status: "NOT_ALLOWED" });
+  });
+
+  it("doesn't shelve for a user without the role", async () => {
+    const backend = createMockBackend(feederBay());
+    const store = createStore(backend, { permissions: { can: (p) => p !== "shelveAlarm" } });
+    await store.start();
+    const a = raise(backend);
+    await tick();
+    await expect(store.shelve(a.instanceId, { mode: "TIMED", durationSeconds: 60, reason: "x" })).resolves.toMatchObject({ status: "NOT_ALLOWED" });
+    expect(await loadShelvedAlarms(backend)).toEqual([]);
+    store.stop();
+  });
+});
+
+describe("event journal", () => {
+  it("records commands, and reads only the categories asked for", async () => {
+    const backend = createMockBackend({ ...feederBay(), actor: () => ({ id: "u-42", display: "operator1" }) });
+    backend.raiseAlarm({ name: "gearbox", area: "vds.wf.f1", severity: "low" });
+    await backend.sendCommand(CB, { bypassInterlock: false });
+    const commands = await loadAlarmHistory(backend, { from: new Date(0), to: new Date(Date.now() + 60_000) }, { categories: ["command"] });
+    expect(commands.map((e) => [e.kind, e.name, e.area, e.actor])).toEqual([["COMMAND", "pos.open", "vds.sub.f1.cb", "operator1"]]);
+    const all = await loadAlarmHistory(backend, { from: new Date(0), to: new Date(Date.now() + 60_000) });
+    expect(all.map((e) => e.kind).sort()).toEqual(["COMMAND", "SET"]);
+  });
+
+  it("keeps the note given with an ack", async () => {
+    const backend = createMockBackend(feederBay());
+    const a = backend.raiseAlarm({ name: "gearbox", area: "vds.wf.f1", severity: "low" });
+    await backend.ackAlarm(a.key, a.instanceId, "checked on site");
+    expect(backend.activeAlarms()[0]?.ackNote).toBe("checked on site");
+    const page = await backend.alarmJournal({});
+    expect(page.items.find((e) => e.kind === "ACK")?.note).toBe("checked on site");
+  });
+});
+
+describe("equipment notes", () => {
+  it("adds, changes and deletes notes, newest first", async () => {
+    const backend = createMockBackend({ ...feederBay(), actor: () => ({ id: "u-42", display: "operator1" }) });
+    const first = await backend.createNote("vds.sub.tr1", "Oil sample due");
+    await new Promise((r) => setTimeout(r, 2));
+    const second = await backend.createNote("vds.sub.tr1", "Fan 2 noisy", "oil_temp");
+    expect((await backend.notes("vds.sub.tr1")).map((n) => n.id)).toEqual([second.id, first.id]);
+    expect((await backend.notes("vds.sub.tr1", "oil_temp")).map((n) => n.id)).toEqual([second.id]);
+    await expect(backend.updateNote(first.id, "Oil sample taken")).resolves.toMatchObject({ body: "Oil sample taken", updatedBy: { name: "operator1" } });
+    await backend.deleteNote(second.id);
+    expect((await backend.notes("vds.sub.tr1")).map((n) => n.body)).toEqual(["Oil sample taken"]);
+    await expect(backend.createNote("vds.sub.tr1", "   ")).rejects.toThrow("The note is empty");
   });
 });

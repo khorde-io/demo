@@ -10,16 +10,21 @@ import type {
   MeasurementType,
   RegisteredCommand,
   RegisteredMeasurement,
+  ShelveResult,
 } from "../model.ts";
 import * as doc from "./documents.ts";
 import {
-  JOURNAL_KINDS,
+  journalKinds,
   toAlarmChange,
   toHeartbeat,
   toJournalEntry,
+  toNote,
+  toShelvedAlarm,
   toMeasurement,
   toRequestUpdate,
   type RawAlarmChange,
+  type RawNote,
+  type RawShelvedAlarm,
   type RawHeartbeat,
   type RawJournalEntry,
   type RawMeasurement,
@@ -98,15 +103,51 @@ export function createGraphQLBackend(transport: Transport): ScadaBackend {
     },
 
     async alarmJournal(query) {
-      // Only the kinds the alarm journal shows: shelving and commands share the journal.
-      const filter = { timestamp: timestampFilter(query), kinds: Object.keys(JOURNAL_KINDS) };
+      // Kinds this HMI knows, so a kind added to the hub later doesn't reach it.
+      const filter = { timestamp: timestampFilter(query), kinds: journalKinds(query.categories) };
       const d = await request<{ eventJournal: RawPage<RawJournalEntry> }>(doc.ALARM_JOURNAL, { filter, ...pageVars(query) });
       return toPage(d.eventJournal, toJournalEntry);
     },
 
-    async ackAlarm(key, instanceId) {
-      const d = await request<{ ackAlarm: { status: AckStatus } }>(doc.ACK_ALARM, { key, instanceId });
+    async ackAlarm(key, instanceId, note) {
+      const d = await request<{ ackAlarm: { status: AckStatus } }>(doc.ACK_ALARM, { key, instanceId, note: note?.trim() || null });
       return d.ackAlarm.status;
+    },
+
+    async shelveAlarm(key, req) {
+      const vars = { key, mode: req.mode, durationSeconds: req.mode === "TIMED" ? (req.durationSeconds ?? null) : null, reason: req.reason.trim() };
+      const d = await request<{ shelveAlarm: ShelveResult }>(doc.SHELVE_ALARM, vars);
+      return { status: d.shelveAlarm.status, message: d.shelveAlarm.message ?? null };
+    },
+
+    async unshelveAlarm(key, shelveId, note) {
+      const d = await request<{ unshelveAlarm: ShelveResult }>(doc.UNSHELVE_ALARM, { key, shelveId: shelveId ?? null, note: note?.trim() || null });
+      return { status: d.unshelveAlarm.status, message: d.unshelveAlarm.message ?? null };
+    },
+
+    async shelvedAlarms(areas) {
+      const d = await request<{ shelvedAlarms: RawShelvedAlarm[] }>(doc.SHELVED_ALARMS, { areas });
+      return d.shelvedAlarms.map(toShelvedAlarm);
+    },
+
+    async notes(equipment, measurement) {
+      const d = await request<{ notes: RawNote[] }>(doc.NOTES, { equipment, measurement: measurement ?? null });
+      return d.notes.map(toNote);
+    },
+
+    async createNote(equipment, body, measurement) {
+      const d = await request<{ createNote: RawNote }>(doc.CREATE_NOTE, { equipment, measurement: measurement ?? null, body });
+      return toNote(d.createNote);
+    },
+
+    async updateNote(id, body) {
+      const d = await request<{ updateNote: RawNote }>(doc.UPDATE_NOTE, { id, body });
+      return toNote(d.updateNote);
+    },
+
+    async deleteNote(id) {
+      const d = await request<{ deleteNote: RawNote }>(doc.DELETE_NOTE, { id });
+      return toNote(d.deleteNote);
     },
 
     async sendCommand(key: CommandKey, req: CommandRequest) {
