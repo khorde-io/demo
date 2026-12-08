@@ -45,8 +45,8 @@ describe("auth gate", () => {
     expect(html).toContain("other visitors may be operating it");
     expect(html).toContain("operator@vds.test");
     expect(html).toContain("hands-on");
-    expect(html).toContain("Sign in as Operator");
-    expect(html).toContain("Sign in with your own Khorde ID");
+    expect(html).toContain("Copy password and sign in as Operator");
+    expect(html).not.toContain("Sign in with");
     expect(html).not.toContain("Use your Khorde ID");
   });
 

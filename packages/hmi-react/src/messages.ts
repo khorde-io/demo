@@ -224,15 +224,14 @@ export const reactMessages = {
     demo: {
       intro: "This is a public demonstration of the Khorde SCADA hub. Pick an account: each has a different role, so the HMI offers different actions.",
       shared: "Everyone uses these accounts, and the plant is shared: other visitors may be operating it at the same time, so things can change while you watch.",
-      steps: "The sign-in page fills in the user name for you. Copy the password from here and paste it there.",
+      steps: "Signing in copies the account's password and opens the sign-in page with the user name filled in: paste the password there.",
       user: "User",
       password: "Password",
       copy: "Copy",
       copied: "Copied",
       copyUser: "Copy the {role} user name",
       copyPassword: "Copy the {role} password",
-      signInAs: "Sign in as {role}",
-      own: "Sign in with your own Khorde ID",
+      signInAs: "Copy password and sign in as {role}",
       sharedShort: "Shared demo: other visitors may be operating this plant",
       roles: {
         viewer: "Watches the plant: every screen, trend and log, but no commands and no acknowledging.",
