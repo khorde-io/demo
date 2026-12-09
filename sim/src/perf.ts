@@ -91,11 +91,21 @@ export interface PerfGenerator {
   drain(): Report[] | null;
 }
 
-export function createPerfGenerator(options: { max?: number; maxAlarms?: number; random?: () => number; now?: () => number } = {}): PerfGenerator {
+export interface PerfGeneratorOptions {
+  max?: number;
+  maxAlarms?: number;
+  /** How long each alarm stays in each state; shorter for the hub's alarm load test. */
+  alarmPeriodMs?: number;
+  random?: () => number;
+  now?: () => number;
+}
+
+export function createPerfGenerator(options: PerfGeneratorOptions = {}): PerfGenerator {
   const max = options.max ?? PERF_POINTS;
   const maxAlarms = options.maxAlarms ?? PERF_ALARMS;
   const random = options.random ?? Math.random;
   const clock = options.now ?? Date.now;
+  const alarmPeriod = options.alarmPeriodMs ?? PERF_ALARM_PERIOD_MS;
   let run: (PerfRun & { phase: number[]; level: number[]; last: number; alarmPhase: number[]; raised: boolean[] }) | null = null;
   let leftBehind: Report[] | null = null;
 
@@ -133,7 +143,7 @@ export function createPerfGenerator(options: { max?: number; maxAlarms?: number;
         sent: 0,
         alarmChanges: 0,
         last: now,
-        alarmPhase: Array.from({ length: alarms }, () => random() * PERF_ALARM_PERIOD_MS),
+        alarmPhase: Array.from({ length: alarms }, () => random() * alarmPeriod),
         raised: Array.from({ length: alarms }, () => false),
         phase: Array.from({ length: points }, () => random() * period),
         level: Array.from({ length: points }, () => 20 + random() * 60),
@@ -164,7 +174,7 @@ export function createPerfGenerator(options: { max?: number; maxAlarms?: number;
       }
       r.sent += out.length;
       for (let i = 0; i < r.alarms; i++) {
-        const k = Math.floor((now - r.startedAt - (r.alarmPhase[i] as number)) / PERF_ALARM_PERIOD_MS);
+        const k = Math.floor((now - r.startedAt - (r.alarmPhase[i] as number)) / alarmPeriod);
         // Raised in even periods, returned in odd ones; nothing before its first phase moment.
         const up = k >= 0 && k % 2 === 0;
         if (up === r.raised[i]) continue;
@@ -174,7 +184,7 @@ export function createPerfGenerator(options: { max?: number; maxAlarms?: number;
           addr: driverPath(perfAlarmEquipment(i), "v"),
           value: up ? 1 : 0,
           quality: true,
-          at: Math.round(r.startedAt + (r.alarmPhase[i] as number) + k * PERF_ALARM_PERIOD_MS),
+          at: Math.round(r.startedAt + (r.alarmPhase[i] as number) + k * alarmPeriod),
         });
       }
       r.last = now;

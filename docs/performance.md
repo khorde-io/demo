@@ -56,6 +56,33 @@ published at most every 250 ms. Before the list was paged and batched, 500
 alarms gave 9 fps and 124 long tasks, and 1,000 × 1 Hz with 200 alarms gave
 16 fps. Not yet measured through the hub.
 
+### Alarm throughput of the hub
+
+The bench measures what reaches the screen, and tops out at 250 alarm changes
+a second. To find how many the backend takes, `sim/src/load/main.ts` drives
+the 500 perf alarms straight into the wind farm REST agent, faster at each
+step (50, 100, 250, 500, 1,000, 2,000, 4,000 changes a second by default, 30 s
+each), and listens to the hub's `activeAlarmChanges` subscription itself, with
+no browser. For each step it reports the changes sent and received a second,
+those missing or coalesced (the hub reported only a later state), the latency
+from the moment a change was produced to the moment it arrived, how many
+reached the event journal, and the peak CPU of the containers you name. It
+stops at the first step the hub doesn't keep up with: more than 0.1 % of the
+changes not reported, or a p95 above 2 s.
+
+It needs the perf config uploaded, the wind farm agent running (the
+simulator isn't needed), and a token for a user with `ScadaViewer` and
+`ScadaAlarmAck`: an access token in `KHORDE_TOKEN`, or a Zitadel
+service-account key in `KHORDE_KEY_FILE`. At the end it acknowledges the perf
+alarms it left in the list. Like a bench run, it adds every change to the
+alarm journal.
+
+```bash
+KHORDE_KEY_FILE=../hub/load-test-key.json DOCKER_STATS=khorde-hub-hub-1,khorde-hub-questdb-1,sim-agent-windfarm-1 npm run load:alarms -w @khorde/demo-plant
+```
+
+The other settings (rates, step length, URLs) are at the top of the file.
+
 ## Why it holds
 
 - **One subscription per screen.** The point store merges what every

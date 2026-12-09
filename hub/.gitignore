@@ -1,1 +1,3 @@
 .local-credentials
+# Key of the service account the alarm load test signs in with.
+load-test-key.json

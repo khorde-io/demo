@@ -13,7 +13,8 @@
   "scripts": {
     "gen": "node src/gen.ts",
     "sim": "node src/main.ts",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "load:alarms": "node src/load/main.ts"
   },
   "dependencies": {
     "yaml": "2.9.1"
