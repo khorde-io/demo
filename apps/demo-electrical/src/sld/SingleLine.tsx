@@ -72,11 +72,14 @@ export interface SingleLineProps {
   /** Equipment whose faceplate is open, highlighted in the drawing. */
   selected: string | null;
   onOpen: (equipment: string) => void;
+  /** Whether a symbol shows the note badge; none without it. */
+  hasNotes?: (equipment: string) => boolean;
 }
 
 interface Ctx {
   e: (node: string) => Energized;
   alarm: (equipment: string) => SymbolAlarm | null;
+  notes: (equipment: string) => boolean;
   name: (equipment: string) => string;
   selected: string | null;
   onOpen: (equipment: string) => void;
@@ -89,6 +92,7 @@ function Device({ ctx, device, kind, x, y, between, rotate }: { ctx: Ctx; device
     y,
     label: ctx.name(device),
     alarm: ctx.alarm(device),
+    hasNotes: ctx.notes(device),
     selected: ctx.selected === device,
     onActivate: () => ctx.onOpen(device),
     ...(rotate !== undefined ? { rotate } : {}),
@@ -161,6 +165,7 @@ function TransformerColumn({ ctx, tr }: { ctx: Ctx; tr: (typeof plant.transforme
         tap={tap?.quality === "good" && typeof tap.value === "number" ? tap.value : null}
         label={i18n.equipmentName(tr.id)}
         alarm={ctx.alarm(tr.id)}
+        hasNotes={ctx.notes(tr.id)}
         selected={ctx.selected === tr.id}
         onActivate={() => ctx.onOpen(tr.id)}
       />
@@ -245,13 +250,16 @@ function Coupler({ ctx, bay }: { ctx: Ctx; bay: Bay }) {
   );
 }
 
-export function SingleLine({ selected, onOpen }: SingleLineProps) {
+const NONE = () => false;
+
+export function SingleLine({ selected, onOpen, hasNotes = NONE }: SingleLineProps) {
   const i18n = useI18n();
   const energized = useEnergization(network);
   const alarm = useEquipmentAlarms();
   const ctx: Ctx = {
     e: energized,
     alarm,
+    notes: hasNotes,
     name: (eq) => i18n.equipmentName(eq),
     selected,
     onOpen,

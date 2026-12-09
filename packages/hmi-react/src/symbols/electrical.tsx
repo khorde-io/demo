@@ -6,7 +6,7 @@
  */
 
 import { useI18n } from "../context.tsx";
-import { AlarmShape, LockBadge, SymbolGroup, TagBadge, UnknownMark } from "./parts.tsx";
+import { AlarmShape, LockBadge, NoteBadge, SymbolGroup, TagBadge, UnknownMark } from "./parts.tsx";
 import type { Energized, SwitchState, SymbolBase } from "./types.ts";
 
 const wireClass = (e: Energized) => (e === null ? "kh-wire kh-wire--unknown" : e ? "kh-wire kh-wire--live" : "kh-wire");
@@ -21,7 +21,7 @@ interface SwitchProps extends SymbolBase {
   local?: boolean;
 }
 
-/** Badges stacked down the top-right corner: alarm, interlock, local control. */
+/** Badges stacked down the top-right corner: alarm, interlock, local control, notes. */
 function Badges({ base, interlocked, local, x }: { base: SymbolBase; interlocked?: boolean | undefined; local?: boolean | undefined; x: number }) {
   const i18n = useI18n();
   let y = -32;
@@ -35,6 +35,7 @@ function Badges({ base, interlocked, local, x }: { base: SymbolBase; interlocked
       {base.alarm && <AlarmShape priority={base.alarm.priority} indication={base.alarm.indication} x={x} y={next()} size={20} />}
       {interlocked && <LockBadge x={x + 3} y={next() + 2} />}
       {local && <TagBadge text={i18n.t("symbol.localTag")} x={x + 2} y={next() + 2} />}
+      {base.hasNotes && <NoteBadge x={x + 3} y={next() + 2} />}
     </>
   );
 }

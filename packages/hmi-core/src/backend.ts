@@ -96,6 +96,11 @@ export interface ScadaBackend {
 
   /** The notes on a piece of equipment, newest first; with `measurement`, only those about it. */
   notes(equipment: string, measurement?: string): Promise<Note[]>;
+  /**
+   * How many notes each piece of equipment the patterns match has (`*` one
+   * segment, a trailing `>` the rest). Equipment with none is left out.
+   */
+  noteCounts(equipment: readonly string[]): Promise<Map<string, number>>;
   createNote(equipment: string, body: string, measurement?: string): Promise<Note>;
   updateNote(id: string, body: string): Promise<Note>;
   deleteNote(id: string): Promise<Note>;

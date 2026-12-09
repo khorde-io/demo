@@ -6,7 +6,7 @@ export { AppShell, Footer, Header, bannerAlarm, roleKey, type AppShellProps, typ
 
 // symbols
 export * from "./symbols/types.ts";
-export { AlarmShape, LockBadge, TagBadge } from "./symbols/parts.tsx";
+export { AlarmShape, LockBadge, NoteBadge, TagBadge } from "./symbols/parts.tsx";
 export { Breaker, Busbar, Disconnector, EarthingSwitch, Generator, Line, Load, Transformer2W, type LineProps, type TransformerProps } from "./symbols/electrical.tsx";
 export { TURBINE_CODES, WindIndicator, WindTurbine, type TurbineState, type WindIndicatorProps } from "./symbols/wind.tsx";
 export { BoundBreaker, BoundDisconnector, BoundEarthingSwitch, BoundWindTurbine, turbineStateOf } from "./symbols/bound.tsx";
@@ -34,6 +34,7 @@ export { AlarmHistoryList, commandText, journalSubject, journalToCsv, type Alarm
 // faceplate and commands
 export { Faceplate, type FaceplateProps, type FaceplateTab } from "./faceplate/Faceplate.tsx";
 export { EquipmentNotes } from "./faceplate/EquipmentNotes.tsx";
+export { useNoteCounts, type NoteCounts } from "./faceplate/useNoteCounts.ts";
 export { CommandDialog, type CommandDialogProps } from "./faceplate/CommandDialog.tsx";
 export { CommandButton, type CommandButtonProps } from "./faceplate/CommandButton.tsx";
 

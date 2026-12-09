@@ -436,6 +436,25 @@ format, but it is always normalized to the UTC (Z) offset, e.g.
 scalar DateTime
 
 """
+How many matching notes one equipment has.
+"""
+type EquipmentNoteCount {
+	"""
+	Equipment path.
+	"""
+	equipment: String!
+	"""
+	All its matching notes, those about its measurements included.
+	"""
+	count: Int!
+	"""
+	The notes about each of its measurements, by measurement. Notes about
+	the equipment itself are not listed here.
+	"""
+	measurements: [MeasurementNoteCount!]!
+}
+
+"""
 Group of related event kinds.
 """
 enum EventCategory {
@@ -720,6 +739,20 @@ type MeasurementEdge {
 }
 
 """
+How many matching notes one measurement of an equipment has.
+"""
+type MeasurementNoteCount {
+	"""
+	Measurement name under the equipment.
+	"""
+	measurement: String!
+	"""
+	Its matching notes.
+	"""
+	count: Int!
+}
+
+"""
 Representation of a generic measurement
 """
 enum MeasurementType {
@@ -866,6 +899,30 @@ type NoteAuthor {
 }
 
 """
+The notes a `notes` query matched.
+"""
+type NoteList {
+	"""
+	Newest first, at most `first` of them.
+	"""
+	items: [Note!]!
+	"""
+	How many notes matched, before `first` cut `items`.
+	"""
+	totalCount: Int!
+	"""
+	Whether `items` holds fewer notes than matched. There is no cursor:
+	narrow the patterns or raise `first`.
+	"""
+	truncated: Boolean!
+	"""
+	Every equipment with a matching note, by equipment. Not cut by
+	`first`. An equipment that is not listed has no matching note.
+	"""
+	counts: [EquipmentNoteCount!]!
+}
+
+"""
 Information about pagination in a connection
 """
 type PageInfo {
@@ -980,14 +1037,24 @@ type Query {
 	"""
 	siteHeartbeats(sites: [String!]!): [SiteHeartbeat!]!
 	"""
-	Notes about `equipment`, newest first. With `measurement`, only the
-	notes about that measurement of the equipment. Deleted notes are left
+	Notes about the equipment `equipment` matches, newest first.
+
+	`equipment` holds equipment paths or patterns over their `.`-separated
+	segments: `*` matches one segment, and a trailing `>` matches one or
+	more segments after the prefix (`area1.>` matches `area1.pump`, not
+	`area1`). A `>` in any earlier segment is an error. At most 100
+	patterns; an empty list matches nothing. With `measurement`, only the
+	notes about that measurement of each equipment. Deleted notes are left
 	out unless `includeDeleted` is set.
+
+	`items` holds the newest `first` notes (1 to 10000, default 1000);
+	`totalCount`, `truncated` and `counts` cover every match. Select only
+	`counts` to learn which equipment have notes without their text.
 
 	On a hub or the cloud, this includes the notes written on its sites. A
 	site sees its own notes and those written on its hub (or the cloud).
 	"""
-	notes(equipment: String!, measurement: String, includeDeleted: Boolean! = false): [Note!]!
+	notes(equipment: [String!]!, measurement: String, includeDeleted: Boolean! = false, first: Int! = 1000): NoteList!
 	"""
 	One note, deleted or not. Null if there is none with this id.
 	"""

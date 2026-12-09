@@ -131,8 +131,18 @@ export function createGraphQLBackend(transport: Transport): ScadaBackend {
     },
 
     async notes(equipment, measurement) {
-      const d = await request<{ notes: RawNote[] }>(doc.NOTES, { equipment, measurement: measurement ?? null });
-      return d.notes.map(toNote);
+      const d = await request<{ notes: { items: RawNote[] } }>(doc.NOTES, {
+        equipment: [equipment],
+        measurement: measurement ?? null,
+      });
+      return d.notes.items.map(toNote);
+    },
+
+    async noteCounts(equipment) {
+      // The hub takes at most 100 patterns; a screen asks for a handful.
+      if (equipment.length === 0) return new Map();
+      const d = await request<{ notes: { counts: { equipment: string; count: number }[] } }>(doc.NOTE_COUNTS, { equipment });
+      return new Map(d.notes.counts.map((c) => [c.equipment, c.count]));
     },
 
     async createNote(equipment, body, measurement) {

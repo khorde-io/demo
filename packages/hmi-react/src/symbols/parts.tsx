@@ -1,7 +1,7 @@
 /**
  * Building blocks shared by the symbols: the positioned, optionally clickable
  * group, the alarm shape (◆1 ▲2 ■3, colour plus shape plus number), and the
- * interlock and local-control badges.
+ * interlock, local-control and note badges.
  */
 
 import "./symbols.css";
@@ -32,7 +32,8 @@ export function SymbolGroup({
   const i18n = useI18n();
   const { x = 0, y = 0, rotate = 0, scale = 1, onActivate, selected } = base;
   // The badges are drawn, not read: the alarm goes into the name instead.
-  const label = base.alarm ? `${name}, ${i18n.t(INDICATION_KEY[base.alarm.indication], { priority: base.alarm.priority })}` : name;
+  const alarm = base.alarm ? `, ${i18n.t(INDICATION_KEY[base.alarm.indication], { priority: base.alarm.priority })}` : "";
+  const label = `${name}${alarm}${base.hasNotes ? `, ${i18n.t("symbol.hasNotes")}` : ""}`;
   const transform = `translate(${x} ${y})${rotate ? ` rotate(${rotate})` : ""}${scale !== 1 ? ` scale(${scale})` : ""}`;
   const onKeyDown = (e: KeyboardEvent) => {
     if (onActivate && (e.key === "Enter" || e.key === " ")) {
@@ -87,6 +88,16 @@ export function LockBadge({ x = 0, y = 0 }: { x?: number; y?: number }) {
     <g className="kh-badge-lock" aria-hidden="true" transform={`translate(${x} ${y})`}>
       <rect x={1} y={7} width={12} height={8.5} rx={1.5} />
       <path d="M3.8 7 V5 a3.2 3.2 0 0 1 6.4 0 V7" />
+    </g>
+  );
+}
+
+/** A page with a folded corner (the equipment has notes), 14 × 16, top-left at (x, y). Grey: it is not an alarm. */
+export function NoteBadge({ x = 0, y = 0 }: { x?: number; y?: number }) {
+  return (
+    <g className="kh-badge-note" aria-hidden="true" transform={`translate(${x} ${y})`}>
+      <path d="M1.5 0.75 H9.5 L13 4.25 V15.25 H1.5 Z" />
+      <path className="kh-badge-note-lines" d="M4 7.5 H10.5 M4 10.5 H10.5" />
     </g>
   );
 }

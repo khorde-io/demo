@@ -43,4 +43,6 @@ export interface SymbolBase {
   selected?: boolean;
   /** Alarm badge at the top right. */
   alarm?: SymbolAlarm | null;
+  /** Note badge: the equipment has notes for the next shift. */
+  hasNotes?: boolean;
 }

@@ -88,8 +88,15 @@ export const SHELVED_ALARMS = /* GraphQL */ `
 `;
 
 export const NOTES = /* GraphQL */ `
-  query Notes($equipment: String!, $measurement: String) {
-    notes(equipment: $equipment, measurement: $measurement) { ${NOTE} }
+  query Notes($equipment: [String!]!, $measurement: String) {
+    notes(equipment: $equipment, measurement: $measurement) { items { ${NOTE} } }
+  }
+`;
+
+/** Only the counts: which equipment has notes, without their text. */
+export const NOTE_COUNTS = /* GraphQL */ `
+  query NoteCounts($equipment: [String!]!) {
+    notes(equipment: $equipment) { counts { equipment count } }
   }
 `;
 

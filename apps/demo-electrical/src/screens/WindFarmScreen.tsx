@@ -5,6 +5,7 @@ import { EquipmentFaceplate } from "../faceplates/EquipmentFaceplate.tsx";
 import { focusOf } from "../navigation.ts";
 import { bayById, plant, turbinesOf } from "../plant.ts";
 import { useEquipmentAlarms } from "../useEquipmentAlarm.ts";
+import { useEquipmentNotes } from "../useEquipmentNotes.ts";
 
 const FEEDERS = plant.bays.filter((b) => b.kind === "feeder");
 const POINTS: PointId[] = [
@@ -13,6 +14,8 @@ const POINTS: PointId[] = [
   "vds.wf.met::wind_ms",
   "vds.wf.met::wind_dir",
 ];
+// The turbines and the feeder bays whose breakers head each row.
+const NOTE_PATTERNS = ["vds.wf.>", "vds.sub.mv.>"];
 
 const numberOf = (v: { value: unknown; quality: string } | undefined) => (v?.quality === "good" && typeof v.value === "number" ? v.value : null);
 
@@ -24,6 +27,7 @@ export function WindFarmScreen({ focus, onFocus }: { focus: string | null; onFoc
   const i18n = useI18n();
   const values = usePointValues(POINTS);
   const alarm = useEquipmentAlarms();
+  const notes = useEquipmentNotes(NOTE_PATTERNS);
   const f = focus ? focusOf(focus) : null;
   const fmt = (n: number | null, d = 1) => (n === null ? "?" : i18n.formatNumber(n, { minimumFractionDigits: d, maximumFractionDigits: d }));
   return (
@@ -47,7 +51,7 @@ export function WindFarmScreen({ focus, onFocus }: { focus: string | null; onFoc
               <header className="farm-feeder-head">
                 <button type="button" className="farm-feeder-cb" onClick={() => onFocus(feeder.cb)}>
                   <SymbolSvg width={28} height={34}>
-                    <BoundBreaker pos={pointId(feeder.cb, "pos")} scale={0.45} alarm={alarm(feeder.cb)} label={i18n.equipmentName(feeder.cb)} />
+                    <BoundBreaker pos={pointId(feeder.cb, "pos")} scale={0.45} alarm={alarm(feeder.cb)} hasNotes={notes.hasNotes(feeder.cb)} label={i18n.equipmentName(feeder.cb)} />
                   </SymbolSvg>
                   <span className="kh-sr-only">, open the bay</span>
                 </button>
@@ -70,6 +74,7 @@ export function WindFarmScreen({ focus, onFocus }: { focus: string | null; onFoc
                     ratedKw={RATED_KW}
                     setpointKw={numberOf(values.get(pointId(t.id, "curtail_sp")))}
                     alarm={alarm(t.id)}
+                    hasNotes={notes.hasNotes(t.id)}
                     onActivate={() => onFocus(t.id)}
                   />
                 ))}
@@ -78,7 +83,7 @@ export function WindFarmScreen({ focus, onFocus }: { focus: string | null; onFoc
           );
         })}
       </div>
-      {f && <EquipmentFaceplate key={focus} focus={f} onClose={() => onFocus(null)} />}
+      {f && <EquipmentFaceplate key={focus} focus={f} onClose={() => onFocus(null)} onNotesChange={notes.refresh} />}
     </div>
   );
 }

@@ -463,6 +463,14 @@ export function createMockBackend(options: MockBackendOptions = {}): MockBackend
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
     },
 
+    async noteCounts(equipment) {
+      const counts = new Map<string, number>();
+      for (const n of notes.values()) {
+        if (!n.deletedAt && matchAny(equipment, n.equipment)) counts.set(n.equipment, (counts.get(n.equipment) ?? 0) + 1);
+      }
+      return counts;
+    },
+
     async createNote(equipment, body, measurement) {
       checkNote(body);
       const at = now();

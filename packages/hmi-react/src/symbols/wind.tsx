@@ -2,11 +2,11 @@
  * Wind symbols. A turbine is a rotor disc on a short mast, in the same
  * language as a breaker: a filled disc produces, an outline is idle, a grey
  * outline is stopped, dashed with "?" has no communication, a half-filled disc
- * is curtailed. A fault carries an alarm badge. It stays readable at 20 px.
+ * is curtailed. A fault carries an alarm badge, notes a page at the top left. It stays readable at 20 px.
  */
 
 import { useI18n } from "../context.tsx";
-import { AlarmShape, SymbolGroup, UnknownMark } from "./parts.tsx";
+import { AlarmShape, NoteBadge, SymbolGroup, UnknownMark } from "./parts.tsx";
 import type { SymbolBase } from "./types.ts";
 
 export type TurbineState = "producing" | "waiting" | "stopped" | "fault" | "curtailed" | "unknown";
@@ -34,6 +34,7 @@ export function WindTurbine(props: SymbolBase & { state: TurbineState }) {
         ))}
       </g>
       {state === "unknown" && <UnknownMark x={16} y={14} size={14} />}
+      {props.hasNotes && <NoteBadge x={-24} y={-32} />}
       {props.alarm && <AlarmShape priority={props.alarm.priority} indication={props.alarm.indication} x={10} y={-32} size={18} />}
     </SymbolGroup>
   );

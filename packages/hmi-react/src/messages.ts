@@ -62,6 +62,7 @@ export const reactMessages = {
     interlocked: "Interlocked",
     local: "Local control",
     localTag: "L",
+    hasNotes: "has notes",
     tap: "Tap {tap}",
     energized: "energized",
     deEnergized: "de-energized",

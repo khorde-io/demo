@@ -2,7 +2,8 @@
  * Notes on a piece of equipment, for a faceplate tab: what operators want the
  * next shift to know ("oil sample due", "fan 2 noisy"). Read when the tab
  * opens, newest first. Operators add, edit and delete them; the hub checks the
- * role again and records who did what.
+ * role again and records who did what. `onChange` follows each change, so a
+ * screen can redraw its note badges (see `useNoteCounts`).
  */
 
 import "../alarms/alarms.css";
@@ -51,7 +52,7 @@ function NoteEditor({ initial, label, onSave, onCancel }: { initial: string; lab
   );
 }
 
-export function EquipmentNotes({ equipment }: { equipment: string }) {
+export function EquipmentNotes({ equipment, onChange }: { equipment: string; onChange?: () => void }) {
   const i18n = useI18n();
   const { backend, auth } = useHmi();
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -75,6 +76,7 @@ export function EquipmentNotes({ equipment }: { equipment: string }) {
       await run();
       setEditing(null);
       read();
+      onChange?.();
       return true;
     } catch {
       setFailed(true);

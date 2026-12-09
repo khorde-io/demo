@@ -5,6 +5,7 @@ import { createAlarmStore, SCADA_ROLES, type Alarm } from "@khorde/hmi-core";
 import { createMockBackend, createStaticAuth } from "@khorde/hmi-core/mock";
 import { mount } from "../test-dom.tsx";
 import { EquipmentNotes } from "../faceplate/EquipmentNotes.tsx";
+import { useNoteCounts } from "../faceplate/useNoteCounts.ts";
 import { AckForm, ShelveForm } from "./AlarmActions.tsx";
 import { ShelvedAlarmList } from "./ShelvedAlarmList.tsx";
 
@@ -99,6 +100,30 @@ describe("equipment notes", () => {
     await m.click(m.button("Delete"));
     await m.settle();
     expect(await backend.notes("vds.wf.f3.t14")).toEqual([]);
+    m.unmount();
+  });
+
+  it("counts the notes under the patterns, and reads them again after a change", async () => {
+    const { backend, auth } = await setup([SCADA_ROLES.operator]);
+    await backend.createNote("vds.wf.f3.t14", "Oil sample due");
+    await backend.createNote("vds.wf.f3.t14", "Fan 2 noisy");
+    await backend.createNote("vds.sub.tr1", "Not on this screen");
+    function Counts() {
+      const { count, refresh } = useNoteCounts(["vds.wf.>"]);
+      return (
+        <>
+          <output>{["vds.wf.f3.t14", "vds.wf.f3.t15", "vds.sub.tr1"].map(count).join(",")}</output>
+          <EquipmentNotes equipment="vds.wf.f3.t15" onChange={refresh} />
+        </>
+      );
+    }
+    const m = await mount(<Counts />, { backend, auth });
+    await m.settle();
+    expect(m.container.querySelector("output")?.textContent).toBe("2,0,0");
+    await type(fieldLabelled(m.container, "Add a note"), "Blade inspection booked");
+    await m.click(m.button("Save"));
+    await m.settle();
+    expect(m.container.querySelector("output")?.textContent).toBe("2,1,0");
     m.unmount();
   });
 

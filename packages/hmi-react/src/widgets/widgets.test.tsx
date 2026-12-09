@@ -72,6 +72,13 @@ describe("turbine tile", () => {
     expect(spokenText(html)).toContain("WTG 14, Producing, 3.52 MW");
   });
 
+  it("shows a note badge beside the name and reads it out", () => {
+    const html = tile({ hasNotes: true });
+    expect(html).toContain("kh-badge-note");
+    expect(spokenText(html)).toContain("WTG 14, has notes, Producing");
+    expect(tile({})).not.toContain("kh-badge-note");
+  });
+
   it("marks fault, comms loss and curtailment", () => {
     expect(tile({ state: "fault", powerKw: 0, alarm: { priority: 1, indication: "active-unacked" } })).toContain("kh-tile--alarm kh-tile--p1");
     const silent = tile({ state: "unknown" });

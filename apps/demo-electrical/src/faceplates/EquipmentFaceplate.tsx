@@ -316,14 +316,14 @@ function content(focus: Focus, i18n: ReturnType<typeof useI18n>, cmd: Commands):
   };
 }
 
-export function EquipmentFaceplate({ focus, onClose }: { focus: Focus; onClose: () => void }) {
+export function EquipmentFaceplate({ focus, onClose, onNotesChange }: { focus: Focus; onClose: () => void; onNotesChange?: () => void }) {
   const i18n = useI18n();
   // A device in focus opens on its controls; anything else on the overview.
   const [tab, setTab] = useState(focus.kind === "bay" && focus.device ? "control" : "overview");
   const cmd = useCommandState(null);
   const c = content(focus, i18n, cmd);
   // Every piece of equipment can carry notes for the next shift.
-  const tabs = [...c.tabs, { id: "notes", label: "Notes", content: <EquipmentNotes key={focus.id} equipment={focus.id} /> }];
+  const tabs = [...c.tabs, { id: "notes", label: "Notes", content: <EquipmentNotes key={focus.id} equipment={focus.id} {...(onNotesChange ? { onChange: onNotesChange } : {})} /> }];
   return (
     <>
       <Faceplate eyebrow={c.eyebrow} title={c.title} subtitle={c.subtitle} tabs={tabs} activeTab={tab} onTabChange={setTab} onClose={onClose} />

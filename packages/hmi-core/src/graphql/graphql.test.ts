@@ -227,12 +227,21 @@ describe("GraphQL backend", () => {
 
   it("reads and writes equipment notes", async () => {
     const raw = { id: "n1", equipment: "vds.sub.tr1", measurement: null, body: "Oil sample due", createdBy: { id: "u1", name: "op" }, createdAt: "2026-10-25T01:00:00Z", updatedBy: { id: "u1", name: "op" }, updatedAt: "2026-10-25T01:00:00Z", deletedAt: null };
-    const { t, calls } = fakeTransport({ notes: [raw], createNote: raw });
+    const { t, calls } = fakeTransport({ notes: { items: [raw] }, createNote: raw });
     const b = createGraphQLBackend(t);
     const [note] = await b.notes("vds.sub.tr1");
     expect(note?.createdAt).toEqual(new Date("2026-10-25T01:00:00Z"));
-    expect(calls[0]?.variables).toEqual({ equipment: "vds.sub.tr1", measurement: null });
+    expect(calls[0]?.variables).toEqual({ equipment: ["vds.sub.tr1"], measurement: null });
     await b.createNote("vds.sub.tr1", "Oil sample due");
     expect(calls[1]?.query).toBe(documents.CREATE_NOTE);
+  });
+
+  it("reads which equipment has notes in one request, and none for no patterns", async () => {
+    const { t, calls } = fakeTransport({ notes: { counts: [{ equipment: "vds.wf.f3.t14", count: 2 }] } });
+    const b = createGraphQLBackend(t);
+    expect(await b.noteCounts([])).toEqual(new Map());
+    expect(calls).toHaveLength(0);
+    expect(await b.noteCounts(["vds.wf.>"])).toEqual(new Map([["vds.wf.f3.t14", 2]]));
+    expect(calls[0]).toMatchObject({ query: documents.NOTE_COUNTS, variables: { equipment: ["vds.wf.>"] } });
   });
 });

@@ -23,6 +23,20 @@ describe("switch state coding", () => {
   });
 });
 
+describe("note badge", () => {
+  it("draws a page on a switch, a transformer and a turbine and says so in the name", () => {
+    for (const html of [
+      renderSvg(<Breaker state="closed" label="F1 CB" hasNotes />),
+      renderSvg(<Transformer2W hvLive lvLive label="TR1" hasNotes />),
+      renderSvg(<WindTurbine state="producing" label="WTG 14" hasNotes />),
+    ]) {
+      expect(html).toContain("kh-badge-note");
+      expect(html).toMatch(/aria-label="[^"]*, has notes"/);
+    }
+    expect(renderSvg(<Breaker state="closed" label="F1 CB" />)).not.toContain("kh-badge-note");
+  });
+});
+
 describe("breaker", () => {
   it.each(SWITCH_STATES)("draws %s by shape and names it", (state) => {
     const html = renderSvg(<Breaker state={state} label="F1 CB" />);
