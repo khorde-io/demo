@@ -48,6 +48,13 @@ describe("validateConfig", () => {
   it("rejects an unregistered theme", () => {
     expect(() => validateConfig({ ...valid, themes: ["dark-grey", "neon"] }, { themeIds })).toThrow('theme "neon" is not registered');
   });
+
+  it("takes the languages to offer, each with a dictionary and the default among them", () => {
+    const known = { themeIds, locales: ["en", "pt-BR"] };
+    expect(validateConfig({ ...valid, locales: ["en", "pt-BR"] }, known).locales).toEqual(["en", "pt-BR"]);
+    expect(() => validateConfig({ ...valid, locales: ["en", "de"] }, known)).toThrow('locale "de" has no dictionary');
+    expect(() => validateConfig({ ...valid, locales: ["pt-BR"] }, known)).toThrow('defaults.locale "en" is not in locales');
+  });
 });
 
 describe("loadConfig", () => {

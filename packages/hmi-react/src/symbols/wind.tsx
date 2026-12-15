@@ -58,9 +58,9 @@ export function WindIndicator({ speed, direction, size = 64, label }: WindIndica
   return (
     <svg className="kh-wind" width={size} height={size} viewBox="-32 -32 64 64" role="img" aria-label={name}>
       <circle className="kh-wind-dial" r={28} />
-      {["N", "E", "S", "W"].map((c, i) => (
+      {(["north", "east", "south", "west"] as const).map((c, i) => (
         <text key={c} className="kh-wind-cardinal" x={[0, 22, 0, -22][i]} y={[-19, 4, 26, 4][i]} textAnchor="middle">
-          {c}
+          {i18n.t(`symbol.${c}`)}
         </text>
       ))}
       {known ? (

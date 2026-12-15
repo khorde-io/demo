@@ -37,8 +37,8 @@ const POINTS: PointId[] = [
 ];
 
 const AREAS = [
-  { label: "Substation", patterns: ["vds.sub.>"] },
-  ...FEEDERS.map((_, i) => ({ label: `Turbines F${i + 1}`, patterns: [`vds.wf.f${i + 1}`, `vds.wf.f${i + 1}.>`] })),
+  { feeder: null, patterns: ["vds.sub.>"] },
+  ...FEEDERS.map((_, i) => ({ feeder: `F${i + 1}`, patterns: [`vds.wf.f${i + 1}`, `vds.wf.f${i + 1}.>`] })),
 ];
 
 const STATES: TurbineState[] = ["producing", "curtailed", "waiting", "stopped", "fault", "unknown"];
@@ -64,7 +64,7 @@ function Kpi({ label, value, unit, note, onClick }: { label: string; value: stri
 
 function ProductionTrend() {
   const i18n = useI18n();
-  const t = useTrend([pointId(LINE, "p_mw")], "analogical", 24 * 3600e3, () => "Export to grid");
+  const t = useTrend([pointId(LINE, "p_mw")], "analogical", 24 * 3600e3, () => i18n.t("app.overview.export"));
   return (
     <TrendChart
       series={t.series}
@@ -73,7 +73,7 @@ function ProductionTrend() {
       unit="MW"
       min={0}
       max={120}
-      label="Export to grid, last 24 h"
+      label={i18n.t("app.overview.last24hLabel")}
       width={1800}
       height={240}
       message={t.status === "loading" ? i18n.t("trend.loading") : t.status === "error" ? i18n.t("trend.failed") : null}
@@ -119,45 +119,45 @@ export function OverviewScreen({ onNavigate }: { onNavigate: (page: PageId, focu
 
   return (
     <div className="overview">
-      <section className="kpis" aria-label="Production">
-        <Kpi label="Export to grid" value={fmt(n(pointId(LINE, "p_mw")))} unit="MW" note={`of ${fmt(installedMw, 0)} MW installed`} onClick={() => onNavigate("substation", LINE)} />
-        <Kpi label="Turbine production" value={fmt(producedKw / 1000)} unit="MW" note={`${fmt(possibleKw / 1000)} MW possible in this wind`} onClick={() => onNavigate("windfarm")} />
-        <Kpi label="Lost production" value={fmt(lostMw)} unit="MW" note="curtailment, stops and faults" onClick={() => onNavigate("windfarm")} />
-        <Kpi label="Available" value={`${available}`} unit={`of ${plant.turbines.length} WTG`} note={`${fmt((available * RATED_KW) / 1000, 0)} MW available capacity`} onClick={() => onNavigate("windfarm")} />
+      <section className="kpis" aria-label={i18n.t("app.overview.production")}>
+        <Kpi label={i18n.t("app.overview.export")} value={fmt(n(pointId(LINE, "p_mw")))} unit="MW" note={i18n.t("app.overview.ofInstalled", { mw: fmt(installedMw, 0) })} onClick={() => onNavigate("substation", LINE)} />
+        <Kpi label={i18n.t("app.overview.turbineProduction")} value={fmt(producedKw / 1000)} unit="MW" note={i18n.t("app.overview.possible", { mw: fmt(possibleKw / 1000) })} onClick={() => onNavigate("windfarm")} />
+        <Kpi label={i18n.t("app.overview.lost")} value={fmt(lostMw)} unit="MW" note={i18n.t("app.overview.lostWhy")} onClick={() => onNavigate("windfarm")} />
+        <Kpi label={i18n.t("app.overview.available")} value={`${available}`} unit={i18n.t("app.overview.ofTurbines", { count: plant.turbines.length })} note={i18n.t("app.overview.capacity", { mw: fmt((available * RATED_KW) / 1000, 0) })} onClick={() => onNavigate("windfarm")} />
       </section>
 
-      <section className="page-panel ov-grid" aria-label="Grid connection">
-        <h2 className="eyebrow">Grid connection · line L1</h2>
+      <section className="page-panel ov-grid" aria-label={i18n.t("app.overview.grid")}>
+        <h2 className="eyebrow">{i18n.t("app.overview.gridLine")}</h2>
         <div className="ov-grid-body">
           <button type="button" className="ov-symbol" onClick={() => onNavigate("substation", `${LINE}.cb`)}>
             <SymbolSvg width={56} height={68}>
               <BoundBreaker pos={pointId(`${LINE}.cb`, "pos")} remoteLocal={pointId(`${LINE}.cb`, "remote_local")} label={i18n.equipmentName(`${LINE}.cb`)} />
             </SymbolSvg>
-            <span className="kh-sr-only">, open the line bay</span>
+            <span className="kh-sr-only">{i18n.t("app.overview.openLineBay")}</span>
           </button>
           <dl className="detail-facts">
-            <dt>Voltage</dt>
+            <dt>{i18n.t("app.overview.voltage")}</dt>
             <dd className="num">{fmt(n(pointId(LINE, "v_kv")))} kV</dd>
-            <dt>Frequency</dt>
+            <dt>{i18n.t("app.overview.frequency")}</dt>
             <dd className="num">{fmt(n(pointId(LINE, "f_hz")), 3)} Hz</dd>
-            <dt>Reactive power</dt>
+            <dt>{i18n.t("app.overview.reactive")}</dt>
             <dd className="num">{fmt(n(pointId(LINE, "q_mvar")))} Mvar</dd>
           </dl>
         </div>
       </section>
 
-      <section className="page-panel ov-wind" aria-label="Wind">
-        <h2 className="eyebrow">Wind · met mast</h2>
+      <section className="page-panel ov-wind" aria-label={i18n.t("app.overview.wind")}>
+        <h2 className="eyebrow">{i18n.t("app.overview.windMast")}</h2>
         <div className="ov-grid-body">
-          <WindIndicator speed={n("vds.wf.met::wind_ms")} direction={n("vds.wf.met::wind_dir")} size={88} label="Met mast wind" />
+          <WindIndicator speed={n("vds.wf.met::wind_ms")} direction={n("vds.wf.met::wind_dir")} size={88} label={i18n.t("app.overview.mastWind")} />
           <span className="kpi-value num">
             {fmt(n("vds.wf.met::wind_ms"))} <span className="kpi-unit">m/s</span>
           </span>
         </div>
       </section>
 
-      <section className="page-panel ov-states" aria-label="Turbine states">
-        <h2 className="eyebrow">Turbines</h2>
+      <section className="page-panel ov-states" aria-label={i18n.t("app.overview.states")}>
+        <h2 className="eyebrow">{i18n.t("app.overview.turbines")}</h2>
         <ul className="ov-state-list">
           {STATES.map((s) => (
             <li key={s}>
@@ -169,12 +169,12 @@ export function OverviewScreen({ onNavigate }: { onNavigate: (page: PageId, focu
         </ul>
       </section>
 
-      <section className="page-panel ov-alarms" aria-label="Alarms by area">
-        <h2 className="eyebrow">Alarms by area</h2>
+      <section className="page-panel ov-alarms" aria-label={i18n.t("app.overview.alarmsByArea")}>
+        <h2 className="eyebrow">{i18n.t("app.overview.alarmsByArea")}</h2>
         <table className="kh-table ov-alarm-table">
           <thead>
             <tr>
-              <th scope="col">Area</th>
+              <th scope="col">{i18n.t("app.overview.area")}</th>
               {([1, 2, 3] as const).map((p) => (
                 <th key={p} scope="col">
                   <AlarmIndicator priority={p} indication="active-acked" size={16} /> {p}
@@ -184,12 +184,12 @@ export function OverviewScreen({ onNavigate }: { onNavigate: (page: PageId, focu
           </thead>
           <tbody>
             {counts.map(({ area, byP }) => (
-              <tr key={area.label} onClick={() => onNavigate("alarms")} className="ov-alarm-row">
-                <th scope="row">{area.label}</th>
+              <tr key={area.feeder ?? "substation"} onClick={() => onNavigate("alarms")} className="ov-alarm-row">
+                <th scope="row">{area.feeder ? i18n.t("app.overview.turbinesOf", { feeder: area.feeder }) : i18n.t("app.page.substation")}</th>
                 {([1, 2, 3] as const).map((p) => (
                   <td key={p} className={`num${byP[p].unacked ? " ov-unacked" : ""}`}>
                     {byP[p].total || "–"}
-                    {byP[p].unacked ? <span className="label"> ({byP[p].unacked} new)</span> : null}
+                    {byP[p].unacked ? <span className="label"> {i18n.t("app.overview.unacked", { count: byP[p].unacked })}</span> : null}
                   </td>
                 ))}
               </tr>
@@ -198,35 +198,35 @@ export function OverviewScreen({ onNavigate }: { onNavigate: (page: PageId, focu
         </table>
       </section>
 
-      <section className="page-panel ov-feeders" aria-label="Feeders">
-        <h2 className="eyebrow">Collector feeders</h2>
+      <section className="page-panel ov-feeders" aria-label={i18n.t("app.overview.feeders")}>
+        <h2 className="eyebrow">{i18n.t("app.overview.collectorFeeders")}</h2>
         {FEEDERS.map((f) => {
           const cap = (turbinesOf(f.id).length * RATED_KW) / 1000;
           return (
             <button key={f.id} type="button" className="ov-feeder" onClick={() => onNavigate("substation", f.id)}>
               <span className="ov-feeder-name">{i18n.equipmentName(f.id)}</span>
-              <AnalogBar value={n(pointId(f.id, "p_mw"))} min={0} max={cap} label={`${i18n.equipmentName(f.id)} active power`} />
+              <AnalogBar value={n(pointId(f.id, "p_mw"))} min={0} max={cap} label={i18n.t("app.overview.feederPower", { feeder: i18n.equipmentName(f.id) })} />
               <span className="num">{fmt(n(pointId(f.id, "p_mw")))} MW</span>
             </button>
           );
         })}
-        <h2 className="eyebrow">Transformer loading</h2>
+        <h2 className="eyebrow">{i18n.t("app.overview.loading")}</h2>
         {plant.transformers.map((t) => {
           const mw = n(pointId(t.lvBay, "p_mw"));
           return (
             <button key={t.id} type="button" className="ov-feeder" onClick={() => onNavigate("substation", t.id)}>
               <span className="ov-feeder-name">{t.label}</span>
-              <AnalogBar value={mw === null ? null : (Math.abs(mw) / t.ratedMva) * 100} min={0} max={120} normal={[0, 90]} limits={[100]} label={`${t.label} loading`} />
+              <AnalogBar value={mw === null ? null : (Math.abs(mw) / t.ratedMva) * 100} min={0} max={120} normal={[0, 90]} limits={[100]} label={i18n.t("app.overview.loadingOf", { transformer: t.label })} />
               <span className="num">
-                {mw === null ? "?" : fmt((Math.abs(mw) / t.ratedMva) * 100, 0)} % · oil {fmt(n(pointId(t.id, "oil_temp")), 0)} °C
+                {i18n.t("app.overview.loadingValue", { percent: mw === null ? "?" : fmt((Math.abs(mw) / t.ratedMva) * 100, 0), oil: fmt(n(pointId(t.id, "oil_temp")), 0) })}
               </span>
             </button>
           );
         })}
       </section>
 
-      <section className="page-panel ov-trend" aria-label="Production today">
-        <h2 className="eyebrow">Export to grid · last 24 h</h2>
+      <section className="page-panel ov-trend" aria-label={i18n.t("app.overview.today")}>
+        <h2 className="eyebrow">{i18n.t("app.overview.last24h")}</h2>
         <ProductionTrend />
       </section>
     </div>

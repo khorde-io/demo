@@ -1,5 +1,6 @@
 import { RATED_KW } from "@khorde/demo-plant";
 import { powerCurve } from "@khorde/demo-plant/sim";
+import { useI18n } from "@khorde/hmi-react";
 
 const W = 520;
 const H = 180;
@@ -16,11 +17,13 @@ const CURVE = Array.from({ length: 101 }, (_, i) => (i / 100) * MAX_WIND)
  * dot and the curve is lost production (curtailment, derating or a fault).
  */
 export function PowerCurve({ windMs, powerKw, setpointKw }: { windMs: number | null; powerKw: number | null; setpointKw: number | null }) {
+  const i18n = useI18n();
+  const fmt = (n: number, d: number) => i18n.formatNumber(n, { minimumFractionDigits: d, maximumFractionDigits: d });
   const expected = windMs === null ? null : powerCurve(windMs);
   const label =
     windMs === null || powerKw === null
-      ? "Power curve, no current value"
-      : `Power curve: ${(powerKw / 1000).toFixed(2)} MW at ${windMs.toFixed(1)} m/s, curve ${(((expected ?? 0) as number) / 1000).toFixed(2)} MW`;
+      ? i18n.t("app.faceplate.curveUnknown")
+      : i18n.t("app.faceplate.curveNow", { power: fmt(powerKw / 1000, 2), wind: fmt(windMs, 1), expected: fmt((expected ?? 0) / 1000, 2) });
   return (
     <figure className="fp-curve">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
@@ -36,7 +39,7 @@ export function PowerCurve({ windMs, powerKw, setpointKw }: { windMs: number | n
           <g key={mw}>
             <line className="fp-curve-grid" x1={PAD.l} x2={W - PAD.r} y1={sy(mw * 1000)} y2={sy(mw * 1000)} />
             <text className="fp-curve-tick" x={PAD.l - 6} y={sy(mw * 1000) + 4} textAnchor="end">
-              {mw}
+              {i18n.formatNumber(mw)}
             </text>
           </g>
         ))}
@@ -49,7 +52,7 @@ export function PowerCurve({ windMs, powerKw, setpointKw }: { windMs: number | n
           </>
         )}
       </svg>
-      <figcaption className="note">Power curve · MW against wind m/s · dot: now{setpointKw !== null && setpointKw < RATED_KW ? " · dashed: setpoint" : ""}</figcaption>
+      <figcaption className="note">{i18n.t("app.faceplate.curve")}{setpointKw !== null && setpointKw < RATED_KW ? ` · ${i18n.t("app.faceplate.curveSetpoint")}` : ""}</figcaption>
     </figure>
   );
 }

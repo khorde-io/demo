@@ -1,4 +1,5 @@
-import { AppShell, AuthGate, BottomNav, Footer, Header, HmiProvider, roleKey, useI18n, useReadable } from "@khorde/hmi-react";
+import { AppShell, AuthGate, BottomNav, Footer, Header, HmiProvider, LanguagePicker, roleKey, useI18n, useReadable } from "@khorde/hmi-react";
+import { RATED_KW } from "@khorde/demo-plant";
 import { SCENARIOS, type Scenario } from "@khorde/demo-plant/sim";
 import { Suspense, use, useEffect, useState } from "react";
 import { startOnce, type Booted } from "./boot.ts";
@@ -25,7 +26,6 @@ const BENCH: BenchCommand[] = [
   { key: { agent: plant.agents.windfarm, equipment: "vds.wf.f1.t01", name: "start" }, verb: "Start" },
 ];
 
-const SUBTITLE = `${(plant.turbines.length * 4.5).toFixed(0)} MW · ${plant.turbines.length} WTG · 34.5/138 kV`;
 const LOGO = <span className="logo-mark" aria-hidden="true" />;
 
 function useRoute(): [Route, (route: Route) => void] {
@@ -38,10 +38,9 @@ function useRoute(): [Route, (route: Route) => void] {
   return [route, (r) => (window.location.hash = routeHash(r))];
 }
 
-function crumbs(route: Route, equipmentName: (id: string) => string) {
-  const page = [...PAGES, ...DEV_PAGES].find((p) => p.id === route.page);
-  const list = [{ label: "Ventos da Serra", href: "#overview" }, { label: page?.label ?? "" }];
-  return route.focus ? [...list.slice(0, 1), { label: page?.label ?? "", href: `#${route.page}` }, { label: equipmentName(route.focus) }] : list;
+function crumbs(route: Route, page: string, equipmentName: (id: string) => string) {
+  const site = { label: "Ventos da Serra", href: "#overview" };
+  return route.focus ? [site, { label: page, href: `#${route.page}` }, { label: equipmentName(route.focus) }] : [site, { label: page }];
 }
 
 function Frame({ booted }: { booted: Booted }) {
@@ -80,13 +79,15 @@ function Frame({ booted }: { booted: Booted }) {
     }
   })();
 
-  const pageLabel = [...PAGES, ...DEV_PAGES].find((p) => p.id === route.page)?.label ?? "";
-  const nav = PAGES.map((p) => ({ id: p.id, label: p.label, href: `#${p.id}`, icon: navIcon(p.id) }));
+  const pageName = (id: PageId) => i18n.t(`app.page.${id}`);
+  const pageLabel = pageName(route.page);
+  const subtitle = i18n.t("app.frame.subtitle", { mw: i18n.formatNumber((plant.turbines.length * RATED_KW) / 1000), count: plant.turbines.length });
+  const nav = PAGES.map((p) => ({ id: p.id, label: pageName(p.id), href: `#${p.id}`, icon: navIcon(p.id) }));
   const pickers = (
     <>
       {site && (
         <label className="footer-theme">
-          Scenario
+          {i18n.t("app.frame.scenario")}
           <select
             value={scenario}
             onChange={(e) => {
@@ -97,14 +98,14 @@ function Frame({ booted }: { booted: Booted }) {
           >
             {SCENARIOS.map((s) => (
               <option key={s} value={s}>
-                {s}
+                {i18n.t(`app.scenario.${s}`)}
               </option>
             ))}
           </select>
         </label>
       )}
       <label className="footer-theme">
-        Theme
+        {i18n.t("app.frame.theme")}
         <select value={theme} onChange={(e) => hmi.theme.set(e.target.value)}>
           {hmi.theme.list().map((t) => (
             <option key={t.id} value={t.id}>
@@ -113,19 +114,20 @@ function Frame({ booted }: { booted: Booted }) {
           ))}
         </select>
       </label>
+      <LanguagePicker className="footer-theme" />
     </>
   );
-  const version = <span>{site ? "In-browser simulator" : hmi.config.api.http} · Khorde HMI demo v0.1</span>;
+  const version = <span>{site ? i18n.t("app.frame.simulator") : hmi.config.api.http} · {i18n.t("app.frame.version")}</span>;
   return (
     <AppShell
       title={route.focus ? `${pageLabel}: ${i18n.equipmentName(route.focus)}` : pageLabel}
       header={
         <Header
-          site={{ name: hmi.config.siteName, subtitle: SUBTITLE, logo: LOGO }}
+          site={{ name: hmi.config.siteName, subtitle, logo: LOGO }}
           nav={nav}
           active={route.page}
           onNavigate={(id) => navigate(id as PageId)}
-          breadcrumb={crumbs(route, (id) => i18n.equipmentName(id))}
+          breadcrumb={crumbs(route, pageLabel, (id) => i18n.equipmentName(id))}
           user={session.user ? { name: session.user.name, role: i18n.t(roleKey(session.roles)) } : null}
           onSwitchUser={() => void hmi.auth.login()}
           onSignOut={() => void hmi.auth.logout()}
@@ -138,7 +140,7 @@ function Frame({ booted }: { booted: Booted }) {
           {pickers}
           {DEV_PAGES.map((p) => (
             <a key={p.id} className="footer-link" href={`#${p.id}`}>
-              {p.label}
+              {pageName(p.id)}
             </a>
           ))}
           {version}

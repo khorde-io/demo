@@ -30,6 +30,11 @@ The same build runs against any backend: the URLs are read at startup from
 }
 ```
 
+- The HMI opens in the browser's language when there are texts for it, and
+  in `defaults.locale` otherwise. A user's own choice, in the language
+  picker, comes before both and is remembered for that user. Add
+  `"locales": ["en"]` to offer only some of the languages.
+
 - Register the HMI as an OIDC app (PKCE, public client) in the identity
   provider, with your app's URL as redirect and post-logout URI.
 - Give users the roles they need: `ScadaViewer` to see, `ScadaOperator` to
@@ -49,7 +54,7 @@ import { createHmi, loadConfig } from "@khorde/hmi-core";
 import { reactMessages } from "@khorde/hmi-react";
 import { THEMES } from "@khorde/hmi-theme";
 
-const config = await loadConfig("/config.json", { themeIds: THEMES.map((t) => t.id), locales: ["en"] });
+const config = await loadConfig("/config.json", { themeIds: THEMES.map((t) => t.id), locales: ["en"] }); // the languages you have texts for
 const hmi = createHmi({ config, catalogs: { en: [{ messages: reactMessages }, projectCatalog] } });
 await hmi.auth.init(); // completes the login redirect when this load is one
 ```
@@ -110,8 +115,27 @@ const projectCatalog: Catalog = {
 - Alarm texts are keyed by alarm name and condition id (`_` for a digital
   alarm's single condition). The demo builds all 157 from the alarm
   definitions (`dictionary.ts`).
-- A missing key falls back to English, then to the raw id, and is logged in
-  development.
+- A missing key falls back to English, then to the raw id.
+
+### More than one language
+
+Give `createHmi` a list of catalogs per locale, and put a `<LanguagePicker />`
+in the footer. The libraries come in English and Brazilian Portuguese:
+
+```ts
+catalogs: {
+  en: [{ messages: reactMessages }, projectCatalog],
+  "pt-BR": [{ messages: reactMessagesPtBR }, projectCatalogPtBR],
+}
+```
+
+- Type a translation as `Translation<typeof yourEnglishMessages>`, and a
+  missing key does not compile. For a language the libraries don't have,
+  translate `coreMessages` and `reactMessages` the same way and layer them
+  first.
+- What an interlock requires is written in the agent configuration, in one
+  language. Give the others as `interlockDescription.<interlock key>`.
+- Operators' own notes, and errors the API writes, stay as they were written.
 
 ## 5. Draw screens from bound symbols
 

@@ -60,6 +60,8 @@ export function InterlockPanel({ view, command, values, metrics }: InterlockPane
   }
 
   const { flow, conds, groupStarts, ladder, texts } = model;
+  const descriptionKey = `interlockDescription.${detail.key}`;
+  const description = i18n.has(descriptionKey) ? i18n.t(descriptionKey) : detail.description;
   const blocked = detail.outcome === "BLOCK";
   const stops = flow.stoppers.length;
   const pill = blocked
@@ -74,7 +76,7 @@ export function InterlockPanel({ view, command, values, metrics }: InterlockPane
           <span className="kh-ilk-key">{detail.key}</span>
           <span className={blocked ? "kh-ilk-pill kh-ilk-pill--block" : "kh-ilk-pill kh-ilk-pill--permit"}>{pill}</span>
         </div>
-        {detail.description && <p className="kh-ilk-desc">{detail.description}</p>}
+        {description && <p className="kh-ilk-desc">{description}</p>}
       </header>
 
       <div className="kh-ilk-ladder-wrap">

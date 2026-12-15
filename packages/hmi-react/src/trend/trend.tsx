@@ -209,11 +209,6 @@ export function useTrend(ids: readonly PointId[], type: MeasurementType, windowM
   const { history, points } = useHmi();
   const key = [...ids].sort().join("|");
   const [state, setState] = useState<TrendState>(() => ({ series: [], from: Date.now() - windowMs, to: Date.now(), status: "loading" }));
-  // The label function is read when history arrives; a new function must not restart the query.
-  const labelOf = useRef(label);
-  useEffect(() => {
-    labelOf.current = label;
-  });
 
   useEffect(() => {
     if (!history || key === "") return;
@@ -226,7 +221,7 @@ export function useTrend(ids: readonly PointId[], type: MeasurementType, windowM
         if (!alive) return;
         const series = list.map((id) => {
           const s = map.get(id);
-          return { id, label: labelOf.current(id), t: s?.t ?? [], v: s?.v ?? [] };
+          return { id, label: id, t: s?.t ?? [], v: s?.v ?? [] };
         });
         setState({ series, from, to, status: "ready" });
       },
@@ -267,5 +262,6 @@ export function useTrend(ids: readonly PointId[], type: MeasurementType, windowM
     };
   }, [points, key, windowMs]);
 
-  return state;
+  // Named here rather than when the history arrives, so the names follow the language.
+  return { ...state, series: state.series.map((s) => ({ ...s, label: label(s.id as PointId) })) };
 }

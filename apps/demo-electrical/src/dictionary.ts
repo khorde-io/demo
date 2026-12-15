@@ -1,13 +1,15 @@
 /**
- * The project dictionary for Ventos da Serra: equipment names, state labels,
+ * The project dictionary for Ventos da Serra, in English: equipment names, state labels,
  * point names, units and alarm texts. Equipment names come from the plant
  * description, shortened the way operators write them (CB, DS, ES), so they
  * fit gates and symbols. Alarm texts are built from the alarm definitions, so
- * every alarm in the agent config has one.
+ * every alarm in the agent config has one. The screens' own texts are in
+ * `i18n/en.ts`, and the Portuguese is in `dictionary.pt-BR.ts`.
  */
 
 import type { Catalog, Dictionary } from "@khorde/hmi-core";
-import type { AlarmDef, Plant } from "@khorde/demo-plant";
+import type { Plant } from "@khorde/demo-plant";
+import { appMessages } from "./i18n/en.ts";
 
 const SHORT: [RegExp, string][] = [
   [/\bcircuit breaker\b/, "CB"],
@@ -22,44 +24,50 @@ export function shortName(label: string): string {
   return SHORT.reduce((s, [re, to]) => s.replace(re, to), label);
 }
 
-const LIMIT_WORD: Record<string, string> = { high_high: "very high", high: "high", low: "low", low_low: "very low" };
+/** How a language puts an alarm's text together. */
+export interface AlarmWords {
+  text: (subject: string, what: string) => string;
+  limit: Record<string, string>;
+  quantity: Record<string, string>;
+  digital: Record<string, string>;
+  discrete: Record<string, string>;
+}
 
-const WHAT: Record<string, string> = {
-  v_kv: "voltage",
-  f_hz: "frequency",
-  oil_temp: "oil temperature",
-  wdg_temp: "winding temperature",
-  gbx_temp: "gearbox temperature",
-  gen_temp: "generator temperature",
+const ALARM_WORDS: AlarmWords = {
+  text: (who, what) => `${who} ${what}`,
+  limit: { high_high: "very high", high: "high", low: "low", low_low: "very low" },
+  quantity: {
+    v_kv: "voltage",
+    f_hz: "frequency",
+    oil_temp: "oil temperature",
+    wdg_temp: "winding temperature",
+    gbx_temp: "gearbox temperature",
+    gen_temp: "generator temperature",
+  },
+  digital: {
+    trip: "trip",
+    sf6_low: "SF6 pressure low",
+    buchholz: "Buchholz trip",
+    prv: "pressure relief trip",
+    comm: "communication lost",
+  },
+  discrete: { invalid: "position invalid", fault: "fault" },
 };
-
-const DIGITAL: Record<string, string> = {
-  trip: "trip",
-  sf6_low: "SF6 pressure low",
-  buchholz: "Buchholz trip",
-  prv: "pressure relief trip",
-  comm: "communication lost",
-};
-
-const DISCRETE: Record<string, string> = { invalid: "position invalid", fault: "fault" };
 
 /** Text per alarm name and condition id (`_` for a digital alarm's single condition). */
-export function alarmTexts(plant: Plant, alarms: readonly AlarmDef[] = plant.alarms): Dictionary {
-  const subject = (equipment: string) =>
-    plant.transformers.find((t) => t.id === equipment)?.label ??
-    (equipment === "vds.sub.hv.l1" ? "Grid" : (plant.labels[equipment] ?? equipment));
+export function alarmTexts(plant: Plant, subject: (equipment: string) => string, words: AlarmWords): Dictionary {
   const out: Dictionary = {};
-  for (const { config } of alarms) {
+  for (const { config } of plant.alarms) {
     const at = config.meas.lastIndexOf("::");
     const [equipment, name] = [config.meas.slice(0, at), config.meas.slice(at + 2)];
-    const who = subject(equipment);
+    const text = (what: string) => words.text(subject(equipment), what);
     const texts: Record<string, string> = {};
-    if (config.type === "digital") texts._ = `${who} ${DIGITAL[name] ?? name}`;
+    if (config.type === "digital") texts._ = text(words.digital[name] ?? name);
     if (config.type === "discrete") {
-      for (const c of config.conditions as { id: string }[]) texts[c.id] = `${who} ${DISCRETE[c.id] ?? c.id}`;
+      for (const c of config.conditions as { id: string }[]) texts[c.id] = text(words.discrete[c.id] ?? c.id);
     }
     if (config.type === "analog") {
-      for (const id of Object.keys(config.conditions as object)) texts[id] = `${who} ${WHAT[name] ?? name} ${LIMIT_WORD[id] ?? id}`;
+      for (const id of Object.keys(config.conditions as object)) texts[id] = text(`${words.quantity[name] ?? name} ${words.limit[id] ?? id}`);
     }
     out[config.name] = texts;
   }
@@ -78,9 +86,31 @@ const COMMAND_NAMES: Dictionary = {
   curtail_setpoint: "Curtailment setpoint",
 };
 
+/** The same in every language. */
+export const UNITS: Record<string, string> = {
+  "**::v_kv": "kV",
+  "**::p_mw": "MW",
+  "**::p_kw": "kW",
+  "**::q_mvar": "Mvar",
+  "**::q_kvar": "kvar",
+  "**::f_hz": "Hz",
+  "**::wind_dir": "°",
+  "**::rotor_rpm": "rpm",
+  "**::pitch_deg": "°",
+  "**::yaw_deg": "°",
+  "**::gen_temp": "°C",
+  "**::gbx_temp": "°C",
+  "**::curtail_sp": "kW",
+  "**::i_a": "A",
+  "**::oil_temp": "°C",
+  "**::wdg_temp": "°C",
+  "**::wind_ms": "m/s",
+};
+
 export function projectCatalog(plant: Plant): Catalog {
+  const subject = (id: string) => plant.transformers.find((t) => t.id === id)?.label ?? (id === "vds.sub.hv.l1" ? "Grid" : (plant.labels[id] ?? id));
   return {
-    messages: { alarms: alarmTexts(plant), commandName: COMMAND_NAMES },
+    messages: { ...appMessages, alarms: alarmTexts(plant, subject, ALARM_WORDS), commandName: COMMAND_NAMES },
     equipment: Object.fromEntries(Object.entries(plant.labels).map(([id, label]) => [id, shortName(label)])),
     states: {
       "**::pos": { "0": "Open", "1": "Closed", "2": "Intermediate", "3": "Invalid" },
@@ -123,24 +153,6 @@ export function projectCatalog(plant: Plant): Catalog {
       "**::fault_code": "Fault code",
       "vds.wf.**::state": "State",
     },
-    units: {
-      "**::v_kv": "kV",
-      "**::p_mw": "MW",
-      "**::p_kw": "kW",
-      "**::q_mvar": "Mvar",
-      "**::q_kvar": "kvar",
-      "**::f_hz": "Hz",
-      "**::wind_dir": "°",
-      "**::rotor_rpm": "rpm",
-      "**::pitch_deg": "°",
-      "**::yaw_deg": "°",
-      "**::gen_temp": "°C",
-      "**::gbx_temp": "°C",
-      "**::curtail_sp": "kW",
-      "**::i_a": "A",
-      "**::oil_temp": "°C",
-      "**::wdg_temp": "°C",
-      "**::wind_ms": "m/s",
-    },
+    units: UNITS,
   };
 }

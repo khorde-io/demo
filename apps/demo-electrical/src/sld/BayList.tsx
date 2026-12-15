@@ -62,7 +62,7 @@ function Device({ device, energized }: { device: string; energized: (node: strin
           <BoundDisconnector {...common} scale={0.62} />
         )}
       </SymbolSvg>
-      <span aria-hidden="true">{short.replace("_", " ").toUpperCase()}</span>
+      <span aria-hidden="true">{i18n.t(`app.substation.device.${short}`)}</span>
     </span>
   );
 }
@@ -138,7 +138,7 @@ export function BayList({ onOpen, hasNotes }: { onOpen: (equipment: string) => v
   const transformers = (
     <section key="transformers" className="page-panel bay-group" aria-labelledby="bays-transformers">
       <h2 id="bays-transformers" className="eyebrow">
-        Transformers
+        {i18n.t("app.substation.transformers")}
       </h2>
       <ul>
         {plant.transformers.map((tr) => (

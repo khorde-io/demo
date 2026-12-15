@@ -1,6 +1,7 @@
 import { THEMES } from "@khorde/hmi-theme";
 import { describe, expect, it } from "vitest";
-import { createThemeService, type StorageLike } from "./theme.ts";
+import type { StorageLike } from "./preference.ts";
+import { createThemeService } from "./theme.ts";
 
 const memory = (): StorageLike & { data: Map<string, string> } => {
   const data = new Map<string, string>();

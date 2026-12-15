@@ -1,5 +1,7 @@
 export { HmiProvider, useAlarms, useConnection, useHmi, useI18n, usePoint, usePointValues, useReadable, type HmiServices } from "./context.tsx";
 export { reactMessages } from "./messages.ts";
+export { reactMessagesPtBR } from "./messages.pt-BR.ts";
+export { LanguagePicker } from "./widgets/LanguagePicker.tsx";
 
 // shell
 export { AppShell, Footer, Header, bannerAlarm, roleKey, type AppShellProps, type Crumb, type FooterProps, type HeaderProps, type NavItem } from "./shell/shell.tsx";

@@ -1,4 +1,4 @@
-import { PanZoom, useCompact } from "@khorde/hmi-react";
+import { PanZoom, useCompact, useI18n } from "@khorde/hmi-react";
 import { useState } from "react";
 import { focusOf } from "../navigation.ts";
 import { EquipmentFaceplate } from "../faceplates/EquipmentFaceplate.tsx";
@@ -8,10 +8,7 @@ import { useEquipmentNotes } from "../useEquipmentNotes.ts";
 
 const NOTE_PATTERNS = ["vds.sub.>"];
 
-const VIEWS = [
-  { id: "bays", label: "Bays" },
-  { id: "drawing", label: "Single-line" },
-] as const;
+const VIEWS = ["bays", "drawing"] as const;
 
 /**
  * L2: the single-line on the whole screen, with the faceplate of the selected
@@ -19,8 +16,9 @@ const VIEWS = [
  * single-line one tap away to pan and zoom.
  */
 export function SubstationScreen({ focus, onFocus }: { focus: string | null; onFocus: (id: string | null) => void }) {
+  const i18n = useI18n();
   const compact = useCompact();
-  const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("bays");
+  const [view, setView] = useState<(typeof VIEWS)[number]>("bays");
   const f = focus ? focusOf(focus) : null;
   const notes = useEquipmentNotes(NOTE_PATTERNS);
   const drawing = <SingleLine selected={focus} onOpen={onFocus} hasNotes={notes.hasNotes} />;
@@ -29,10 +27,10 @@ export function SubstationScreen({ focus, onFocus }: { focus: string | null; onF
       <div className={`stage-drawing${compact ? " stage-drawing--views" : ""}${f ? " stage-drawing--with-panel" : ""}`}>
         {compact ? (
           <>
-            <div className="kh-seg stage-views" role="group" aria-label="View">
+            <div className="kh-seg stage-views" role="group" aria-label={i18n.t("app.substation.view")}>
               {VIEWS.map((v) => (
-                <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setView(v.id)}>
-                  {v.label}
+                <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
+                  {i18n.t(`app.substation.${v}`)}
                 </button>
               ))}
             </div>

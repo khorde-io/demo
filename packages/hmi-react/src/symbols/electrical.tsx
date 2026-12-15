@@ -41,7 +41,7 @@ function Badges({ base, interlocked, local, x }: { base: SymbolBase; interlocked
 }
 
 function switchName(i18n: ReturnType<typeof useI18n>, kind: string, p: SwitchProps): string {
-  const parts = [p.label ?? i18n.t(kind), i18n.t(`symbol.switch.${p.state}`)];
+  const parts = [p.label ?? i18n.t(kind), i18n.t(`${kind}State.${p.state}`)];
   if (p.interlocked) parts.push(i18n.t("symbol.interlocked"));
   if (p.local) parts.push(i18n.t("symbol.local"));
   return parts.join(", ");

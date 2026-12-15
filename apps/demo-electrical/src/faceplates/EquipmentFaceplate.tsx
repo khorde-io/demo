@@ -4,7 +4,7 @@
  * `CommandDialog`; this file only decides what each one shows.
  */
 
-import { pointId, type CommandKey, type PointId } from "@khorde/hmi-core";
+import { pointId, type CommandKey, type I18n, type PointId } from "@khorde/hmi-core";
 import { RATED_KW, type Bay } from "@khorde/demo-plant";
 import {
   BoundBreaker,
@@ -82,10 +82,10 @@ function BayControl({ bay, device, cmd }: { bay: Bay; device: string | null; cmd
   const i18n = useI18n();
   const canOperate = useHmi().auth?.can("operate") ?? false;
   const devices = devicesOf(bay);
-  const explainedVerb = cmd.explained?.name.endsWith("open") ? "Open" : "Close";
+  const explainedVerb = i18n.t(cmd.explained?.name.endsWith("open") ? "app.verb.open" : "app.verb.close");
   const commandsOf = (equipment: string): CommandSpec[] => [
-    { equipment, name: "pos.open", verb: "Open" },
-    { equipment, name: "pos.close", verb: "Close" },
+    { equipment, name: "pos.open", verb: i18n.t("app.verb.open") },
+    { equipment, name: "pos.close", verb: i18n.t("app.verb.close") },
   ];
   // One watcher, and one hub query, for every command on the faceplate.
   const interlockOf = useInterlockStates(devices.flatMap((d) => commandsOf(d.equipment)).map(commandKey));
@@ -107,7 +107,7 @@ function BayControl({ bay, device, cmd }: { bay: Bay; device: string | null; cmd
                 canOperate={canOperate}
                 explained={cmd.explained}
                 interlockOf={interlockOf}
-                onCommand={(c) => cmd.setDialog({ spec: c, title: `${c.verb} ${name}` })}
+                onCommand={(c) => cmd.setDialog({ spec: c, title: i18n.t("app.faceplate.commandTitle", { verb: c.verb, equipment: name }) })}
                 onExplain={cmd.setExplained}
               />
             </li>
@@ -120,6 +120,7 @@ function BayControl({ bay, device, cmd }: { bay: Bay; device: string | null; cmd
 }
 
 function BayOverview({ bay }: { bay: Bay }) {
+  const i18n = useI18n();
   const ranges = bayRanges(bay);
   const present = new Set(plant.points.filter((p) => p.equipment === bay.id).map((p) => p.name));
   return (
@@ -130,7 +131,7 @@ function BayOverview({ bay }: { bay: Bay }) {
           return <Measure key={m} id={pointId(bay.id, m)} decimals={DECIMALS[m] ?? 1} {...(range ? { range } : {})} />;
         })}
       </div>
-      <Section title="Breaker">
+      <Section title={i18n.t("app.faceplate.breaker")}>
         <dl className="fp-statuses">
           <Status id={pointId(bay.cb, "pos")} abnormal={[2, 3]} />
           <Status id={pointId(bay.cb, "remote_local")} abnormal={[0]} />
@@ -143,6 +144,7 @@ function BayOverview({ bay }: { bay: Bay }) {
 }
 
 function TransformerOverview({ id }: { id: string }) {
+  const i18n = useI18n();
   const tr = plant.transformers.find((t) => t.id === id);
   if (!tr) return null;
   return (
@@ -153,7 +155,7 @@ function TransformerOverview({ id }: { id: string }) {
         <Measure id={pointId(tr.lvBay, "p_mw")} decimals={2} range={{ min: 0, max: tr.ratedMva, normal: [0, tr.ratedMva * 0.9] }} />
         <Measure id={pointId(tr.lvBay, "q_mvar")} decimals={2} />
       </div>
-      <Section title="Tap changer and protection">
+      <Section title={i18n.t("app.faceplate.tapAndProtection")}>
         <dl className="fp-statuses">
           <Status id={pointId(tr.id, "tap")} />
           <Status id={pointId(tr.id, "buchholz")} abnormal={[1]} />
@@ -169,25 +171,25 @@ function TransformerControl({ id, cmd }: { id: string; cmd: Commands }) {
   const canOperate = useHmi().auth?.can("operate") ?? false;
   const name = i18n.equipmentName(id);
   const commands: CommandSpec[] = [
-    { equipment: id, name: "tap.raise", verb: "Raise" },
-    { equipment: id, name: "tap.lower", verb: "Lower" },
+    { equipment: id, name: "tap.raise", verb: i18n.t("app.verb.raise") },
+    { equipment: id, name: "tap.lower", verb: i18n.t("app.verb.lower") },
   ];
   const interlockOf = useInterlockStates(commands.map(commandKey));
   return (
     <>
       <div className="fp-row">
-        <span className="label">Tap position</span>
+        <span className="label">{i18n.t("app.faceplate.tapPosition")}</span>
         <TapValue id={pointId(id, "tap")} />
         <CommandButtons
           commands={commands}
           canOperate={canOperate}
           explained={cmd.explained}
           interlockOf={interlockOf}
-          onCommand={(c) => cmd.setDialog({ spec: c, title: `${c.verb} the ${name.split(" ·")[0]} tap` })}
+          onCommand={(c) => cmd.setDialog({ spec: c, title: i18n.t("app.faceplate.tapTitle", { verb: c.verb, transformer: name.split(" ·")[0] ?? name }) })}
           onExplain={cmd.setExplained}
         />
       </div>
-      <Explained command={cmd.explained} verb={cmd.explained?.name === "tap.lower" ? "Lower" : "Raise"} />
+      <Explained command={cmd.explained} verb={i18n.t(cmd.explained?.name === "tap.lower" ? "app.verb.lower" : "app.verb.raise")} />
     </>
   );
 }
@@ -197,11 +199,7 @@ function TapValue({ id }: { id: PointId }) {
   return <strong className="fp-big num">{v?.quality === "good" ? String(v.value) : "?"}</strong>;
 }
 
-const TURBINE_COMMANDS = (id: string): CommandSpec[] => [
-  { equipment: id, name: "start", verb: "Start" },
-  { equipment: id, name: "stop", verb: "Stop" },
-  { equipment: id, name: "reset", verb: "Reset" },
-];
+const TURBINE_COMMANDS = (id: string, i18n: I18n): CommandSpec[] => ["start", "stop", "reset"].map((name) => ({ equipment: id, name, verb: i18n.t(`app.verb.${name}`) }));
 
 function TurbineOverview({ id }: { id: string }) {
   const sp = usePoint(pointId(id, "curtail_sp"));
@@ -239,20 +237,21 @@ function TurbineControl({ id, cmd }: { id: string; cmd: Commands }) {
   const name = i18n.equipmentName(id);
   const sp = usePoint(pointId(id, "curtail_sp"));
   const current = typeof sp?.value === "number" ? sp.value : RATED_KW;
-  const curtail: CommandSpec = { equipment: id, name: "curtail.setpoint", verb: "Set", analog: { min: 0, max: RATED_KW, unit: "kW", step: 100, initial: current } };
-  const verbOf = (key: CommandKey | null) => TURBINE_COMMANDS(id).find((c) => c.name === key?.name)?.verb ?? "Set";
-  const interlockOf = useInterlockStates(TURBINE_COMMANDS(id).map(commandKey));
+  const curtail: CommandSpec = { equipment: id, name: "curtail.setpoint", verb: i18n.t("app.verb.set"), analog: { min: 0, max: RATED_KW, unit: "kW", step: 100, initial: current } };
+  const commands = TURBINE_COMMANDS(id, i18n);
+  const verbOf = (key: CommandKey | null) => commands.find((c) => c.name === key?.name)?.verb ?? curtail.verb;
+  const interlockOf = useInterlockStates(commands.map(commandKey));
   return (
     <>
       <div className="fp-row">
-        <span className="label">Operation</span>
-        <CommandButtons commands={TURBINE_COMMANDS(id)} canOperate={canOperate} explained={cmd.explained} interlockOf={interlockOf} onCommand={(c) => cmd.setDialog({ spec: c, title: `${c.verb} ${name}` })} onExplain={cmd.setExplained} />
+        <span className="label">{i18n.t("app.faceplate.operation")}</span>
+        <CommandButtons commands={commands} canOperate={canOperate} explained={cmd.explained} interlockOf={interlockOf} onCommand={(c) => cmd.setDialog({ spec: c, title: i18n.t("app.faceplate.commandTitle", { verb: c.verb, equipment: name }) })} onExplain={cmd.setExplained} />
       </div>
       <div className="fp-row">
-        <span className="label">Curtailment setpoint</span>
+        <span className="label">{i18n.pointName(pointId(id, "curtail_sp"))}</span>
         <Measure id={pointId(id, "curtail_sp")} decimals={0} />
-        <button type="button" className="kh-btn kh-btn--sm" disabled={!canOperate} onClick={() => cmd.setDialog({ spec: curtail, title: `Curtail ${name}` })}>
-          Change…
+        <button type="button" className="kh-btn kh-btn--sm" disabled={!canOperate} onClick={() => cmd.setDialog({ spec: curtail, title: i18n.t("app.faceplate.curtailTitle", { equipment: name }) })}>
+          {i18n.t("app.faceplate.change")}
         </button>
       </div>
       <Explained command={cmd.explained} verb={verbOf(cmd.explained)} />
@@ -267,23 +266,23 @@ interface Content {
   tabs: FaceplateTab[];
 }
 
-function content(focus: Focus, i18n: ReturnType<typeof useI18n>, cmd: Commands): Content {
+function content(focus: Focus, i18n: I18n, cmd: Commands): Content {
   if (focus.kind === "turbine") {
     const t = plant.turbines.find((x) => x.id === focus.id);
     return {
-      eyebrow: `Wind turbine · ${i18n.equipmentName(t?.feeder ?? "")}`,
+      eyebrow: i18n.t("app.faceplate.turbine", { feeder: i18n.equipmentName(t?.feeder ?? "") }),
       title: i18n.equipmentName(focus.id),
       subtitle: focus.id,
       tabs: [
-        { id: "overview", label: "Overview", content: <TurbineOverview id={focus.id} /> },
-        { id: "control", label: "Control", content: <TurbineControl id={focus.id} cmd={cmd} /> },
+        { id: "overview", label: i18n.t("app.faceplate.overview"), content: <TurbineOverview id={focus.id} /> },
+        { id: "control", label: i18n.t("app.faceplate.control"), content: <TurbineControl id={focus.id} cmd={cmd} /> },
         {
           id: "trend",
-          label: "Trend",
+          label: i18n.t("app.faceplate.trend"),
           content: (
             <>
-              <ShortTrend ids={[pointId(focus.id, "p_kw")]} unit="kW" label="Active power" range={{ min: 0, max: RATED_KW }} />
-              <ShortTrend ids={[pointId(focus.id, "wind_ms")]} unit="m/s" label="Wind speed" />
+              <ShortTrend ids={[pointId(focus.id, "p_kw")]} unit="kW" label={i18n.pointName(pointId(focus.id, "p_kw")) ?? ""} range={{ min: 0, max: RATED_KW }} />
+              <ShortTrend ids={[pointId(focus.id, "wind_ms")]} unit="m/s" label={i18n.pointName(pointId(focus.id, "wind_ms")) ?? ""} />
             </>
           ),
         },
@@ -292,26 +291,26 @@ function content(focus: Focus, i18n: ReturnType<typeof useI18n>, cmd: Commands):
   }
   if (focus.kind === "transformer") {
     return {
-      eyebrow: "Power transformer",
+      eyebrow: i18n.t("app.faceplate.transformer"),
       title: i18n.equipmentName(focus.id),
       subtitle: focus.id,
       tabs: [
-        { id: "overview", label: "Overview", content: <TransformerOverview id={focus.id} /> },
-        { id: "control", label: "Control", content: <TransformerControl id={focus.id} cmd={cmd} /> },
-        { id: "trend", label: "Trend", content: <ShortTrend ids={[pointId(focus.id, "oil_temp"), pointId(focus.id, "wdg_temp")]} unit="°C" label="Temperatures" /> },
+        { id: "overview", label: i18n.t("app.faceplate.overview"), content: <TransformerOverview id={focus.id} /> },
+        { id: "control", label: i18n.t("app.faceplate.control"), content: <TransformerControl id={focus.id} cmd={cmd} /> },
+        { id: "trend", label: i18n.t("app.faceplate.trend"), content: <ShortTrend ids={[pointId(focus.id, "oil_temp"), pointId(focus.id, "wdg_temp")]} unit="°C" label={i18n.t("app.faceplate.temperatures")} /> },
       ],
     };
   }
   const bay = bayById.get(focus.id) as Bay;
   const trendPoint = plant.points.some((p) => p.equipment === bay.id && p.name === "p_mw") ? "p_mw" : "i_a";
   return {
-    eyebrow: `${bay.kind === "line" ? "Line bay" : bay.kind === "coupler" ? "Coupler bay" : bay.kind === "trHv" ? "Transformer bay" : bay.kind === "incomer" ? "Incomer bay" : "Feeder bay"} · ${bay.bus === "hv" ? "138 kV" : `34.5 kV bus ${bay.bus.toUpperCase()}`}`,
+    eyebrow: `${i18n.t(`app.faceplate.bay.${bay.kind}`)} · ${i18n.equipmentName(plant.buses.find((b) => b.bus === bay.bus)?.id ?? "")}`,
     title: i18n.equipmentName(bay.id),
     subtitle: bay.id,
     tabs: [
-      { id: "overview", label: "Overview", content: <BayOverview bay={bay} /> },
-      { id: "control", label: "Control", content: <BayControl bay={bay} device={focus.device} cmd={cmd} /> },
-      { id: "trend", label: "Trend", content: <ShortTrend ids={[pointId(bay.id, trendPoint)]} unit={trendPoint === "p_mw" ? "MW" : "A"} label={i18n.pointName(pointId(bay.id, trendPoint)) ?? trendPoint} /> },
+      { id: "overview", label: i18n.t("app.faceplate.overview"), content: <BayOverview bay={bay} /> },
+      { id: "control", label: i18n.t("app.faceplate.control"), content: <BayControl bay={bay} device={focus.device} cmd={cmd} /> },
+      { id: "trend", label: i18n.t("app.faceplate.trend"), content: <ShortTrend ids={[pointId(bay.id, trendPoint)]} unit={trendPoint === "p_mw" ? "MW" : "A"} label={i18n.pointName(pointId(bay.id, trendPoint)) ?? trendPoint} /> },
     ],
   };
 }
@@ -323,7 +322,7 @@ export function EquipmentFaceplate({ focus, onClose, onNotesChange }: { focus: F
   const cmd = useCommandState(null);
   const c = content(focus, i18n, cmd);
   // Every piece of equipment can carry notes for the next shift.
-  const tabs = [...c.tabs, { id: "notes", label: "Notes", content: <EquipmentNotes key={focus.id} equipment={focus.id} {...(onNotesChange ? { onChange: onNotesChange } : {})} /> }];
+  const tabs = [...c.tabs, { id: "notes", label: i18n.t("app.faceplate.notes"), content: <EquipmentNotes key={focus.id} equipment={focus.id} {...(onNotesChange ? { onChange: onNotesChange } : {})} /> }];
   return (
     <>
       <Faceplate eyebrow={c.eyebrow} title={c.title} subtitle={c.subtitle} tabs={tabs} activeTab={tab} onTabChange={setTab} onClose={onClose} />

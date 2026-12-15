@@ -116,12 +116,13 @@ function BusLabel({ id, x, y, anchor = "start" }: { id: keyof typeof BUS_SPAN; x
 }
 
 function LineBay({ ctx, bay }: { ctx: Ctx; bay: Bay }) {
+  const i18n = useI18n();
   const x = BAY_X[bay.id] as number;
   const id = (n: string) => pointId(bay.id, n);
   return (
     <g>
       <text className="sld-label sld-label--strong" x={x} y={Y.grid - 14} textAnchor="middle">
-        Grid · 138 kV line L1
+        {i18n.t("app.substation.grid")}
       </text>
       <W ctx={ctx} node={out(bay)} pts={[[x, Y.grid], [x, Y.lineDs - 32]]} />
       <W ctx={ctx} node={out(bay)} pts={[[x, 58], [x + 70, 58], [x + 70, Y.lineEs - 28]]} />
@@ -173,7 +174,7 @@ function TransformerColumn({ ctx, tr }: { ctx: Ctx; tr: (typeof plant.transforme
       <text className="sld-label" x={x - 40} y={Y.tr + 14} textAnchor="end">
         {tr.ratedMva} MVA
       </text>
-      <SvgValue id={pointId(tr.id, "oil_temp")} x={x + 32} y={Y.tr + 24} prefix="Oil" />
+      <SvgValue id={pointId(tr.id, "oil_temp")} x={x + 32} y={Y.tr + 24} prefix={i18n.t("app.substation.oil")} />
 
       <W ctx={ctx} node={out(lv)} pts={[[x, Y.tr + 48], [x, Y.incCb - 32]]} />
       <Device ctx={ctx} device={lv.cb} kind="cb" x={x} y={Y.incCb} between={sides(network, lv.cb)} />
@@ -194,8 +195,8 @@ function LowerBay({ ctx, bay }: { ctx: Ctx; bay: Bay }) {
     bay.kind === "feeder"
       ? `${i18n.equipmentName(bay.id)} · ${turbineRange(bay.id)}`
       : bay.kind === "aux"
-        ? "Aux 0.38 kV"
-        : "Spare";
+        ? i18n.t("app.substation.aux")
+        : i18n.t("app.substation.spare");
   return (
     <g>
       <W ctx={ctx} node={bus} pts={[[x, Y.mvBus], [x, Y.bayDs - 32]]} />
@@ -213,7 +214,7 @@ function LowerBay({ ctx, bay }: { ctx: Ctx; bay: Bay }) {
       {bay.kind === "aux" && (
         <>
           <W ctx={ctx} node={out(bay)} pts={[[x, Y.bayCb + 32], [x, 940]]} />
-          <Load x={x} y={960} energized={ctx.e(out(bay))} label="Auxiliary supply" />
+          <Load x={x} y={960} energized={ctx.e(out(bay))} label={i18n.t("app.substation.auxSupply")} />
         </>
       )}
       {bay.kind === "spare" && <W ctx={ctx} node={out(bay)} pts={[[x, Y.bayCb + 32], [x, 950]]} />}
@@ -231,6 +232,7 @@ function LowerBay({ ctx, bay }: { ctx: Ctx; bay: Bay }) {
 }
 
 function Coupler({ ctx, bay }: { ctx: Ctx; bay: Bay }) {
+  const i18n = useI18n();
   const y = Y.coupler;
   return (
     <g>
@@ -240,7 +242,7 @@ function Coupler({ ctx, bay }: { ctx: Ctx; bay: Bay }) {
       <Device ctx={ctx} device={bay.dsB as string} kind="ds" x={964} y={y} rotate={-90} between={sides(network, bay.dsB as string)} />
       <W ctx={ctx} node="vds.sub.mv.b" pts={[[996, y], [1000, y], [1000, Y.mvBus]]} />
       <text className="sld-label sld-label--strong" x={900} y={y + 56} textAnchor="middle">
-        Bus coupler
+        {i18n.t("app.substation.coupler")}
       </text>
       <SvgValue id={pointId(bay.id, "p_mw")} x={900} y={y + 74} decimals={1} anchor="middle" />
     </g>
@@ -264,7 +266,7 @@ export function SingleLine({ selected, onOpen, hasNotes = NONE }: SingleLineProp
   const bays = plant.bays;
   const lower = bays.filter((b) => b.kind === "feeder" || b.kind === "aux" || b.kind === "spare");
   return (
-    <svg className="sld" viewBox={`0 0 ${SLD_WIDTH} ${SLD_HEIGHT}`} role="group" aria-label="Substation single-line diagram">
+    <svg className="sld" viewBox={`0 0 ${SLD_WIDTH} ${SLD_HEIGHT}`} role="group" aria-label={i18n.t("app.substation.diagram")}>
       {(Object.keys(BUS_SPAN) as (keyof typeof BUS_SPAN)[]).map((id) => (
         <Busbar key={id} points={[[BUS_SPAN[id][0], id === "vds.sub.hv.bus" ? Y.hvBus : Y.mvBus], [BUS_SPAN[id][1], id === "vds.sub.hv.bus" ? Y.hvBus : Y.mvBus]]} energized={ctx.e(id)} label={i18n.equipmentName(id)} />
       ))}

@@ -208,6 +208,14 @@ That runs `oxlint`, the TypeScript typecheck of every package, and the Vitest
 suite (which includes the theme contract: every theme defines every token and
 meets the contrast rules).
 
+## Languages
+
+The demo comes in English and Brazilian Portuguese. It opens in the browser's
+language, or in the config's `defaults.locale` when there are no texts for it.
+The picker is next to the theme, in the footer (under **More** on a phone),
+and the choice is remembered per user. To add a language, see
+[Build your own HMI](docs/build-your-own-hmi.md#more-than-one-language).
+
 ## Adding a theme
 
 1. Add `packages/hmi-theme/src/themes/<id>.css` that sets every token in

@@ -10,7 +10,7 @@
  */
 
 import "./alarms.css";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { filterAlarms, sortAlarms, type Alarm, type AlarmOrder, type AlarmPriority } from "@khorde/hmi-core";
 import { useAlarms, useHmi, useI18n } from "../context.tsx";
 import { FilterBar } from "./FilterBar.tsx";
@@ -204,7 +204,7 @@ export function AlarmList({ areas = [], selectedId = null, onSelect, alarms, onA
       </FilterBar>
 
       <div className="kh-table-wrap">
-        <table className="kh-table kh-table--cards kh-table--alarms" role="table">
+        <table className="kh-table kh-table--cards kh-table--alarms" role="table" style={{ "--kh-ack-chars": i18n.t("alarmList.ack").length } as CSSProperties}>
           <thead role="rowgroup">
             <tr role="row">
               {(["priority", "time", "area", "alarm", "value", "state", "acked", "action"] as const).map((c) => (

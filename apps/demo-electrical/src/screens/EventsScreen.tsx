@@ -1,22 +1,22 @@
-import { AlarmHistoryList, FilterBar } from "@khorde/hmi-react";
+import { AlarmHistoryList, FilterBar, useI18n } from "@khorde/hmi-react";
 import { useMemo, useState } from "react";
 
 const RANGES = [
-  { id: "1h", label: "Last hour", ms: 3600e3 },
-  { id: "8h", label: "Last 8 h", ms: 8 * 3600e3 },
-  { id: "24h", label: "Last 24 h", ms: 24 * 3600e3 },
+  { id: "1h", ms: 3600e3 },
+  { id: "8h", ms: 8 * 3600e3 },
+  { id: "24h", ms: 24 * 3600e3 },
 ] as const;
 
 const KINDS = [
-  { id: "all", label: "Everything", categories: undefined },
-  { id: "alarm", label: "Alarms", categories: ["alarm"] },
-  { id: "command", label: "Commands", categories: ["command"] },
+  { id: "all", categories: undefined },
+  { id: "alarm", categories: ["alarm"] },
+  { id: "command", categories: ["command"] },
 ] as const;
 
 const AREAS = [
-  { id: "all", label: "All areas", areas: undefined },
-  { id: "sub", label: "Substation", areas: ["vds.sub.>"] },
-  { id: "wf", label: "Wind farm", areas: ["vds.wf.>"] },
+  { id: "all", name: "app.events.allAreas", areas: undefined },
+  { id: "sub", name: "app.page.substation", areas: ["vds.sub.>"] },
+  { id: "wf", name: "app.page.windfarm", areas: ["vds.wf.>"] },
 ] as const;
 
 /**
@@ -24,6 +24,7 @@ const AREAS = [
  * and commands sent. The range is fixed when picked, not sliding.
  */
 export function EventsScreen() {
+  const i18n = useI18n();
   const [range, setRange] = useState<(typeof RANGES)[number]["id"]>("1h");
   const [area, setArea] = useState<(typeof AREAS)[number]["id"]>("all");
   const [kind, setKind] = useState<(typeof KINDS)[number]["id"]>("all");
@@ -43,32 +44,32 @@ export function EventsScreen() {
     <div className="page">
       <section className="page-panel page-wide">
         <FilterBar
-          title={<h2 className="eyebrow events-title">Event log</h2>}
+          title={<h2 className="eyebrow events-title">{i18n.t("app.page.events")}</h2>}
           active={(area === "all" ? 0 : 1) + (kind === "all" ? 0 : 1)}
           actions={
             <button type="button" className="kh-btn kh-btn--sm events-refresh" onClick={() => setNow(Date.now())}>
-              Refresh
+              {i18n.t("app.events.refresh")}
             </button>
           }
         >
-          <div className="kh-seg" role="group" aria-label="Time range">
+          <div className="kh-seg" role="group" aria-label={i18n.t("app.events.range")}>
             {RANGES.map((r) => (
               <button key={r.id} type="button" aria-pressed={range === r.id} onClick={() => pick(setRange)(r.id)}>
-                {r.label}
+                {i18n.t(`app.events.ranges.${r.id}`)}
               </button>
             ))}
           </div>
-          <div className="kh-seg" role="group" aria-label="Kind">
+          <div className="kh-seg" role="group" aria-label={i18n.t("app.events.kind")}>
             {KINDS.map((k) => (
               <button key={k.id} type="button" aria-pressed={kind === k.id} onClick={() => pick(setKind)(k.id)}>
-                {k.label}
+                {i18n.t(`app.events.kinds.${k.id}`)}
               </button>
             ))}
           </div>
-          <div className="kh-seg" role="group" aria-label="Area">
+          <div className="kh-seg" role="group" aria-label={i18n.t("app.events.area")}>
             {AREAS.map((a) => (
               <button key={a.id} type="button" aria-pressed={area === a.id} onClick={() => pick(setArea)(a.id)}>
-                {a.label}
+                {i18n.t(a.name)}
               </button>
             ))}
           </div>

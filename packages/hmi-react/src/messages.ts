@@ -43,7 +43,10 @@ export const reactMessages = {
     noValue: "no value",
   },
   symbol: {
-    switch: { open: "Open", closed: "Closed", intermediate: "Intermediate", invalid: "Invalid", unknown: "Unknown" },
+    // One set per device, for languages whose adjectives agree with the noun.
+    breakerState: { open: "Open", closed: "Closed", intermediate: "Intermediate", invalid: "Invalid", unknown: "Unknown" },
+    disconnectorState: { open: "Open", closed: "Closed", intermediate: "Intermediate", invalid: "Invalid", unknown: "Unknown" },
+    earthingSwitchState: { open: "Open", closed: "Closed", intermediate: "Intermediate", invalid: "Invalid", unknown: "Unknown" },
     turbine: {
       producing: "Producing",
       waiting: "Waiting for wind",
@@ -60,6 +63,10 @@ export const reactMessages = {
     load: "Load",
     windTurbine: "Wind turbine",
     wind: "Wind",
+    north: "N",
+    east: "E",
+    south: "S",
+    west: "W",
     interlocked: "Interlocked",
     local: "Local control",
     localTag: "L",
@@ -73,6 +80,9 @@ export const reactMessages = {
     in: "Zoom in",
     out: "Zoom out",
     whole: "Show all",
+  },
+  language: {
+    label: "Language",
   },
   filterBar: {
     toggle: "Filters",
@@ -166,6 +176,11 @@ export const reactMessages = {
     unshelve: "Unshelve",
     unshelveFailed: "Couldn't unshelve the alarm. Try again.",
   },
+  /**
+   * What an interlock requires, by its key, for the languages the agent
+   * configuration is not written in. Without an entry the hub's text shows.
+   */
+  interlockDescription: {},
   /** Command names as the journal records them (`pos.open` is `pos_open` here); a project names its own. */
   commandName: {},
   faceplate: {
