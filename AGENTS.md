@@ -37,7 +37,9 @@ devenv shell -- bash -c 'npm run check'
 ## Rules the checks don't catch
 
 - **Every word on screen comes from a catalog**: the library's `messages.ts`
-  / `i18n/en.ts`, or the project's `dictionary.ts`. The API sends ids only.
+  / `i18n/en.ts`, or the project's `dictionary.ts` (names) and `i18n/en.ts`
+  (screen texts). The API sends ids only. Each has a `pt-BR` twin: add every
+  text to both.
 - **ISA-101:** process graphics are grey. Colour is only for alarms (P1 to
   P3) and interlocks (violet). The brand lime is only for the chrome. State
   is shown by shape as well as lightness. Components use semantic tokens,

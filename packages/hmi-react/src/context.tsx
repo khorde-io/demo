@@ -5,10 +5,10 @@
  * dictionary.
  */
 
-import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import type { AlarmSnapshot, ConnectionState, Hmi, I18n, PointId, PointValue, Readable } from "@khorde/hmi-core";
 
-export type HmiServices = Pick<Hmi, "i18n"> & Partial<Pick<Hmi, "backend" | "points" | "auth" | "commands" | "alarms" | "history" | "theme">>;
+export type HmiServices = Pick<Hmi, "i18n"> & Partial<Pick<Hmi, "backend" | "points" | "auth" | "commands" | "alarms" | "history" | "theme" | "language">>;
 
 const HmiContext = createContext<HmiServices | null>(null);
 
@@ -24,9 +24,10 @@ export function useHmi(): HmiServices {
 
 export function useI18n(): I18n {
   const i18n = useHmi().i18n;
-  // Re-render when the language changes.
-  useReadable(i18n.locale);
-  return i18n;
+  const locale = useReadable(i18n.locale);
+  // Re-renders when the language changes, with a new object, so whatever a
+  // component caches from the texts is worked out again too.
+  return useMemo(() => ({ ...i18n, locale: { ...i18n.locale, get: () => locale } }), [i18n, locale]);
 }
 
 /** Subscribes to a core store (`get` + `subscribe`). */

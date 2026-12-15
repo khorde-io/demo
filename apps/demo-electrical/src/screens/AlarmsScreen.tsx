@@ -1,10 +1,10 @@
 import { AckForm, AlarmIndicator, AlarmList, ShelvedAlarmList, ShelveForm, alarmIndication, useAlarms, useCompact, useI18n } from "@khorde/hmi-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { focusOf, type PageId } from "../navigation.ts";
 
 const AREAS = [
-  { label: "Substation", patterns: ["vds.sub.>"] },
-  { label: "Wind farm", patterns: ["vds.wf.>"] },
+  { page: "substation", patterns: ["vds.sub.>"] },
+  { page: "windfarm", patterns: ["vds.wf.>"] },
 ];
 
 /** The equipment an alarm is about: its measurement's equipment, from the alarm name. */
@@ -31,6 +31,7 @@ export function AlarmsScreen({ onNavigate }: { onNavigate: (page: PageId, focus?
   const [shelves, setShelves] = useState(0);
   const selected = alarms.find((a) => a.instanceId === selectedId) ?? null;
   const equipment = selected ? equipmentOf(selected.name, selected.area) : null;
+  const areas = useMemo(() => AREAS.map((a) => ({ label: i18n.t(`app.page.${a.page}`), patterns: a.patterns })), [i18n]);
   const compact = useCompact();
   const detailOnly = compact && selected !== null;
   const back = useRef<HTMLButtonElement>(null);
@@ -50,51 +51,49 @@ export function AlarmsScreen({ onNavigate }: { onNavigate: (page: PageId, focus?
   return (
     <div className="page page--alarms">
       <section className="page-panel" hidden={detailOnly}>
-        <AlarmList areas={AREAS} selectedId={selectedId} onSelect={(a) => select(a.instanceId)} />
-        <h2 className="eyebrow">Shelved</h2>
+        <AlarmList areas={areas} selectedId={selectedId} onSelect={(a) => select(a.instanceId)} />
+        <h2 className="eyebrow">{i18n.t("app.alarms.shelved")}</h2>
         <ShelvedAlarmList refreshKey={shelves} />
       </section>
-      <aside className="page-panel" aria-label="Selected alarm" hidden={compact && !detailOnly}>
+      <aside className="page-panel" aria-label={i18n.t("app.alarms.selected")} hidden={compact && !detailOnly}>
         {selected ? (
           <>
             {compact && (
               <button ref={back} type="button" className="kh-btn detail-back" onClick={() => setSelectedId(null)}>
-                <span aria-hidden="true">‹</span> Alarm list
+                <span aria-hidden="true">‹</span> {i18n.t("app.alarms.back")}
               </button>
             )}
-            <span className="eyebrow">Selected alarm</span>
+            <span className="eyebrow">{i18n.t("app.alarms.selected")}</span>
             <div className="detail-title">
               <AlarmIndicator priority={selected.priority} indication={alarmIndication(selected)} size={28} />
               <h2>{i18n.alarmText(selected)}</h2>
             </div>
             <dl className="detail-facts">
-              <dt>Origin</dt>
+              <dt>{i18n.t("app.alarms.origin")}</dt>
               <dd className="mono">{selected.origin}</dd>
-              <dt>Area</dt>
+              <dt>{i18n.t("app.alarms.area")}</dt>
               <dd className="mono">{selected.area}</dd>
-              <dt>Alarm name</dt>
+              <dt>{i18n.t("app.alarms.name")}</dt>
               <dd className="mono">{selected.name}</dd>
-              <dt>Condition</dt>
+              <dt>{i18n.t("app.alarms.condition")}</dt>
               <dd className="mono">{selected.condition}</dd>
-              <dt>Raised at</dt>
+              <dt>{i18n.t("app.alarms.raisedAt")}</dt>
               <dd>{i18n.formatDateTime(selected.setAt, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</dd>
-              <dt>Severity</dt>
-              <dd>
-                {i18n.t(`alarm.severity.${selected.severity}`)} → priority {selected.priority}
-              </dd>
-              <dt>State</dt>
+              <dt>{i18n.t("app.alarms.severity")}</dt>
+              <dd>{i18n.t("app.alarms.severityValue", { severity: i18n.t(`alarm.severity.${selected.severity}`), priority: selected.priority })}</dd>
+              <dt>{i18n.t("app.alarms.state")}</dt>
               <dd>
                 {i18n.t(`alarm.state.${selected.state}`)}
                 {!selected.originOnline && ` (${i18n.t("alarm.lastKnown")})`} · {selected.ackPending ? i18n.t("alarm.ackPending") : selected.acked ? i18n.t("alarm.acked") : i18n.t("alarm.unacked")}
               </dd>
               {selected.ackNote && (
                 <>
-                  <dt>Ack note</dt>
+                  <dt>{i18n.t("app.alarms.ackNote")}</dt>
                   <dd>{selected.ackNote}</dd>
                 </>
               )}
             </dl>
-            <p className="note">The text comes from the project dictionary, keyed by alarm name and condition. The API sends only the identifiers.</p>
+            <p className="note">{i18n.t("app.alarms.source")}</p>
             <AckForm key={`ack-${selected.instanceId}`} alarm={selected} />
             <ShelveForm
               key={`shelve-${selected.instanceId}`}
@@ -107,13 +106,13 @@ export function AlarmsScreen({ onNavigate }: { onNavigate: (page: PageId, focus?
             <div className="detail-actions">
               {equipment && (
                 <button type="button" className="kh-btn" onClick={() => onNavigate(equipment.startsWith("vds.wf.") ? "windfarm" : "substation", equipment)}>
-                  Show {i18n.equipmentName(equipment)}
+                  {i18n.t("app.alarms.show", { equipment: i18n.equipmentName(equipment) })}
                 </button>
               )}
             </div>
           </>
         ) : (
-          <p className="note">Select an alarm to see its details.</p>
+          <p className="note">{i18n.t("app.alarms.pick")}</p>
         )}
       </aside>
     </div>

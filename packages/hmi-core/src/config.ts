@@ -17,6 +17,8 @@ export interface HmiConfig {
   };
   api: { http: string; ws: string };
   defaults: { theme: string; locale: string };
+  /** Languages offered in the picker; when omitted, every one the HMI has texts for. */
+  locales?: string[];
   /** Themes offered in the picker. */
   themes: string[];
   /** Agents to watch for comms health; when omitted, taken from the registry. */
@@ -105,8 +107,10 @@ export function validateConfig(raw: unknown, options: ValidateOptions = {}): Hmi
   };
   const agents = strList(root, "agents", "config");
   const sites = strList(root, "sites", "config");
+  const locales = strList(root, "locales", "config");
   if (agents) config.agents = agents;
   if (sites) config.sites = sites;
+  if (locales) config.locales = locales;
 
   if (config.themes.length === 0) config.themes = config.defaults.theme ? [config.defaults.theme] : [];
   if (config.defaults.theme && !config.themes.includes(config.defaults.theme)) {
@@ -117,6 +121,10 @@ export function validateConfig(raw: unknown, options: ValidateOptions = {}): Hmi
   }
   if (options.locales && config.defaults.locale && !options.locales.includes(config.defaults.locale)) {
     problems.push(`defaults.locale "${config.defaults.locale}" has no dictionary`);
+  }
+  if (locales) {
+    if (config.defaults.locale && !locales.includes(config.defaults.locale)) problems.push(`defaults.locale "${config.defaults.locale}" is not in locales`);
+    for (const l of locales) if (options.locales && !options.locales.includes(l)) problems.push(`locale "${l}" has no dictionary`);
   }
 
   if (problems.length) throw new ConfigError(problems);

@@ -34,9 +34,9 @@ export function WindFarmScreen({ focus, onFocus }: { focus: string | null; onFoc
     <div className="stage">
       <div className={`farm${f ? " stage-drawing--with-panel" : ""}`}>
         <header className="farm-head">
-          <WindIndicator speed={numberOf(values.get("vds.wf.met::wind_ms"))} direction={numberOf(values.get("vds.wf.met::wind_dir"))} size={72} label="Met mast wind" />
+          <WindIndicator speed={numberOf(values.get("vds.wf.met::wind_ms"))} direction={numberOf(values.get("vds.wf.met::wind_dir"))} size={72} label={i18n.t("app.windfarm.mastWind")} />
           <div>
-            <span className="eyebrow">Met mast</span>
+            <span className="eyebrow">{i18n.t("app.windfarm.mast")}</span>
             <p className="farm-wind num">
               {fmt(numberOf(values.get("vds.wf.met::wind_ms")))} <span className="label">m/s</span> · {fmt(numberOf(values.get("vds.wf.met::wind_dir")), 0)}
               <span className="label">°</span>
@@ -53,7 +53,7 @@ export function WindFarmScreen({ focus, onFocus }: { focus: string | null; onFoc
                   <SymbolSvg width={28} height={34}>
                     <BoundBreaker pos={pointId(feeder.cb, "pos")} scale={0.45} alarm={alarm(feeder.cb)} hasNotes={notes.hasNotes(feeder.cb)} label={i18n.equipmentName(feeder.cb)} />
                   </SymbolSvg>
-                  <span className="kh-sr-only">, open the bay</span>
+                  <span className="kh-sr-only">{i18n.t("app.windfarm.openBay")}</span>
                 </button>
                 <strong>{i18n.equipmentName(feeder.id)}</strong>
                 <span className="label">{i18n.equipmentName(bayById.get(feeder.id)?.bus === "a" ? "vds.sub.mv.a" : "vds.sub.mv.b")}</span>
@@ -61,7 +61,7 @@ export function WindFarmScreen({ focus, onFocus }: { focus: string | null; onFoc
                   {fmt(numberOf(values.get(pointId(feeder.id, "p_mw"))), 1)} <span className="label">MW</span>
                 </span>
                 <span className="label">
-                  {producing}/{turbines.length} producing
+                  {i18n.t("app.windfarm.producing", { count: producing, total: turbines.length })}
                 </span>
               </header>
               <div className="farm-tiles">

@@ -73,7 +73,7 @@ export function Status({ id, abnormal = [] }: { id: PointId; abnormal?: readonly
 export interface CommandSpec {
   equipment: string;
   name: string;
-  /** "Open", "Start", "Raise". */
+  /** "Open", "Start", "Raise", in the language on screen. */
   verb: string;
   /** For analogical commands. */
   analog?: { min: number; max: number; unit?: string; step?: number; initial?: number };
@@ -126,6 +126,7 @@ export function CommandButtons({
 
 /** The interlock of the command picked with "Why?", or a hint. */
 export function Explained({ command, verb }: { command: CommandKey | null; verb: string }) {
+  const i18n = useI18n();
   const view = useInterlock(command);
   const compact = useCompact();
   const box = useRef<HTMLDivElement>(null);
@@ -138,7 +139,7 @@ export function Explained({ command, verb }: { command: CommandKey | null; verb:
   }, [compact, picked, settled]);
   return (
     <div ref={box} className="fp-explained">
-      {command ? <InterlockPanel view={view} command={verb} /> : <p className="note">Pick "Why?" next to a command to see what allows it.</p>}
+      {command ? <InterlockPanel view={view} command={verb} /> : <p className="note">{i18n.t("app.faceplate.whyHint")}</p>}
     </div>
   );
 }
@@ -153,7 +154,7 @@ export function ShortTrend({ ids, unit, label, minutes = 10, range }: { ids: Poi
       from={t.from}
       to={t.to}
       unit={unit}
-      label={`${label}, last ${minutes} min`}
+      label={i18n.t("app.faceplate.trendLabel", { what: label, minutes })}
       width={560}
       height={220}
       message={t.status === "loading" ? i18n.t("trend.loading") : t.status === "error" ? i18n.t("trend.failed") : null}

@@ -269,4 +269,8 @@ button.kpi:hover { border-color: var(--proc-static); }
   .fp-statuses { gap: 6px 16px; }
   .fp-status { gap: 6px; }
 }
-@media (min-width: 360px) and (max-width: 600px) { .ov-alarm-table :is(th, td) { white-space: nowrap; } }
+/* The unacknowledged count goes under the number where they do not fit side by side. */
+.ov-alarm-table .num { white-space: normal; }
+.ov-alarm-table .num .label { display: inline-block; margin-left: 0.3em; white-space: nowrap; }
+@media (max-width: 600px) { .ov-alarm-table .num .label { margin-left: 0.2em; font-size: 12px; font-weight: 400; } }
+@media (min-width: 360px) and (max-width: 600px) { .ov-alarm-table :is(th, td:not(.num)) { white-space: nowrap; } }

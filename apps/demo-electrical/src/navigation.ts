@@ -1,26 +1,27 @@
 /**
- * The menu tree and the routes. A route is a page plus, optionally, the
- * equipment whose faceplate is open on it: `#substation/vds.sub.mv.a.f1`.
- * Links to equipment can be shared and survive a reload.
+ * The menu tree and the routes. Page names are in the catalog
+ * (`app.page.<id>`). A route is a page plus, optionally, the equipment whose
+ * faceplate is open on it: `#substation/vds.sub.mv.a.f1`. Links to equipment
+ * can be shared and survive a reload.
  */
 
 import { bayById, bayOfDevice, plant } from "./plant.ts";
 
 export const PAGES = [
-  { id: "overview", label: "Overview", level: "L1" },
-  { id: "substation", label: "Substation", level: "L2" },
-  { id: "windfarm", label: "Wind farm", level: "L2" },
-  { id: "alarms", label: "Alarms", level: "L4" },
-  { id: "events", label: "Event log", level: "L4" },
-  { id: "trends", label: "Trends", level: "L4" },
-  { id: "comms", label: "Comms", level: "L4" },
+  { id: "overview", level: "L1" },
+  { id: "substation", level: "L2" },
+  { id: "windfarm", level: "L2" },
+  { id: "alarms", level: "L4" },
+  { id: "events", level: "L4" },
+  { id: "trends", level: "L4" },
+  { id: "comms", level: "L4" },
 ] as const;
 
 /** Development pages, reachable from the footer. */
 export const DEV_PAGES = [
-  { id: "interlocks", label: "Interlock bench" },
-  { id: "symbols", label: "Symbol sheet" },
-  { id: "perf", label: "Performance bench" },
+  { id: "interlocks" },
+  { id: "symbols" },
+  { id: "perf" },
 ] as const;
 
 export type PageId = (typeof PAGES)[number]["id"] | (typeof DEV_PAGES)[number]["id"];

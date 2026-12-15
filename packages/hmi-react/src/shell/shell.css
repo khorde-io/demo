@@ -71,8 +71,8 @@
 .kh-footer-item { display: inline-flex; align-items: center; gap: 6px; }
 .kh-footer-spacer { flex: 1 1 auto; }
 
-/* ── narrower windows: the header keeps to one row ─────────────────────── */
-@container kh-header (max-width: 1600px) {
+/* ── narrower windows: the header keeps to one row, also in languages with longer words ── */
+@container kh-header (max-width: 1740px) {
   .kh-header-main { gap: 14px; }
   .kh-site { min-width: 0; }
   .kh-nav-item { padding: 0 10px; }
@@ -81,17 +81,26 @@
   .kh-user-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .kh-user-pop-who { display: flex; }
 }
-@media (max-width: 1300px) { .kh-footer { gap: 14px; padding: 0 16px; } }
-@container kh-header (max-width: 1420px) {
+@media (max-width: 1700px) { .kh-footer { gap: 2px 14px; padding: 0 16px; } }
+@container kh-header (max-width: 1540px) {
+  .kh-header-main { gap: 10px; padding: 0 16px; }
+  .kh-nav { gap: 0; }
+  .kh-nav-item { padding: 0 7px; }
+  .kh-summary-unacked { margin-left: 0; }
+}
+@container kh-header (max-width: 1438px) {
   .kh-header-main, .kh-header-strip { padding: 0 16px; }
   .kh-site-sub, .kh-summary-unacked, .kh-clock-date { display: none; }
   .kh-crumbs { min-width: 0; }
 }
-@container kh-header (max-width: 1180px) {
-  .kh-header-main { gap: 10px; }
-  .kh-nav { gap: 0; }
-  .kh-nav-item { padding: 0 8px; font-size: 14px; }
+@container kh-header (max-width: 1220px) {
+  .kh-nav-item { font-size: 14px; }
   .kh-clock { display: none; }
+}
+@container kh-header (max-width: 1080px) {
+  .kh-header-main { gap: 6px; }
+  .kh-nav-item { padding: 0 5px; font-size: 13px; }
+  .kh-summary-item { padding: 0 8px; gap: 6px; }
 }
 
 /* ── compact: phones, and tablets held upright ─────────────────────────── */
@@ -120,8 +129,9 @@
 .kh-bottom-health { display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 6px 12px; font-size: 12px; font-weight: 600; background: var(--chrome-raised); }
 .kh-bottom-health:empty { padding: 0; }
 .kh-bottom-bar { display: flex; }
-.kh-tab { font: inherit; font-size: 12px; flex: 1 1 0; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0 2px; color: color-mix(in srgb, var(--chrome-text) 78%, transparent); background: none; border: 0; border-top: 3px solid transparent; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.kh-tab { font: inherit; font-size: 12px; flex: 1 1 auto; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0 2px; color: color-mix(in srgb, var(--chrome-text) 78%, transparent); background: none; border: 0; border-top: 3px solid transparent; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .kh-tab--active { color: var(--chrome-text); font-weight: 600; border-top-color: var(--chrome-accent); }
+@media (max-width: 350px) { .kh-tab { font-size: 11px; padding: 0; } }
 .kh-more { position: absolute; left: 0; right: 0; bottom: 100%; max-height: 65dvh; overflow: auto; box-sizing: border-box; padding: 8px 12px 12px; background: var(--chrome-bg); border-top: 1px solid var(--chrome-border); box-shadow: 0 -8px 24px rgba(0, 8, 7, 0.4); }
 .kh-more-pages { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--chrome-border); }
 .kh-more-item { font: inherit; font-size: 13px; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0 4px; color: var(--chrome-text); background: none; border: 0; border-bottom: 3px solid transparent; text-decoration: none; cursor: pointer; }

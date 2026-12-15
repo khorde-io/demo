@@ -82,7 +82,8 @@
   /* The whole card opens the alarm; Ack stays on top of that. */
   .kh-table--alarms .kh-col-alarm .kh-link { text-decoration: none; }
   .kh-table--alarms .kh-col-alarm .kh-link::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
-  .kh-table--alarms > tbody > tr:has(.kh-col-action > button) { padding-right: 88px; }
+  /* Room for the button beside the text, by the length of its label in this language. */
+  .kh-table--alarms > tbody > tr:has(.kh-col-action > button) { padding-right: calc(max(60px, var(--kh-ack-chars, 3) * 1ch + 26px) + 24px); }
   .kh-table--alarms .kh-col-action { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); z-index: 1; }
   .kh-table--alarms .kh-col-action .kh-btn { margin-top: 0; min-width: 60px; }
   /* "Not acknowledged" shows as the flashing ring, the weight and the Ack button. */

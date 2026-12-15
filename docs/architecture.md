@@ -52,7 +52,7 @@ visual rules, see [ISA-101 rationale](isa-101.md).
 | `topology` | Energization from what is measured: a wiring description and a pure `energize` function. |
 | `history` | Trend history: follows the API's pages, newest first, up to a row cap, and reduces each series without losing peaks. |
 | `agents` | Agent and site heartbeats, and the registry. |
-| `i18n` | Layered catalogs (library, then project), patterns for state labels, names and units, `Intl` formatting. |
+| `i18n` | Layered catalogs (library, then project) per language, patterns for state labels, names and units, `Intl` formatting. `language` picks the language: the user's choice, else the browser's, else the config's. |
 | `config`, `theme`, `hmi` | The runtime config, the active theme, and `createHmi`, which wires it all together. |
 | `store` | A minimal observable (`get` + `subscribe`) that every service uses, and that maps directly onto `useSyncExternalStore`. |
 
