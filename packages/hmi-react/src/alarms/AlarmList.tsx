@@ -13,6 +13,7 @@ import "./alarms.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { filterAlarms, sortAlarms, type Alarm, type AlarmOrder, type AlarmPriority } from "@khorde/hmi-core";
 import { useAlarms, useHmi, useI18n } from "../context.tsx";
+import { FilterBar } from "./FilterBar.tsx";
 import { AlarmShape } from "../symbols/parts.tsx";
 import { alarmIndication, AlarmIndicator } from "../widgets/widgets.tsx";
 
@@ -157,7 +158,16 @@ export function AlarmList({ areas = [], selectedId = null, onSelect, alarms, onA
         if (!e.currentTarget.contains(e.relatedTarget) && !e.currentTarget.matches(":hover")) release();
       }}
     >
-      <div className="kh-alarms-bar">
+      <FilterBar
+        active={(area === null ? 0 : 1) + (priorities.size < PRIORITIES.length ? 1 : 0) + (text.trim() ? 1 : 0)}
+        actions={
+          mayAck && (
+            <button type="button" className="kh-btn" disabled={unackedRows.length === 0} onClick={() => ack(unackedRows)}>
+              {i18n.t("alarmList.ackVisible", { count: unackedRows.length })}
+            </button>
+          )
+        }
+      >
         {areas.length > 0 && (
           <div className="kh-seg" role="group" aria-label={i18n.t("alarmList.area")}>
             <button type="button" aria-pressed={area === null} onClick={() => pick(() => setArea(null))}>
@@ -191,37 +201,33 @@ export function AlarmList({ areas = [], selectedId = null, onSelect, alarms, onA
           <span>{i18n.t("alarmList.filter")}</span>
           <input type="search" value={text} placeholder={i18n.t("alarmList.filterPlaceholder")} onChange={(e) => pick(() => setText(e.target.value))} />
         </label>
-        {mayAck && (
-          <button type="button" className="kh-btn" disabled={unackedRows.length === 0} onClick={() => ack(unackedRows)}>
-            {i18n.t("alarmList.ackVisible", { count: unackedRows.length })}
-          </button>
-        )}
-      </div>
+      </FilterBar>
 
       <div className="kh-table-wrap">
-        <table className="kh-table">
-          <thead>
-            <tr>
+        <table className="kh-table kh-table--cards kh-table--alarms" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
               {(["priority", "time", "area", "alarm", "value", "state", "acked", "action"] as const).map((c) => (
-                <th key={c} scope="col" className={`kh-col-${c}`}>
+                <th key={c} role="columnheader" scope="col" className={`kh-col-${c}`}>
                   {i18n.t(`alarmList.columns.${c}`)}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {rows.map(({ alarm: a, gone }) => (
               <tr
                 key={a.instanceId}
+                role="row"
                 className={[gone ? "kh-row--gone" : !a.acked ? "kh-row--unacked" : "", a.instanceId === selectedId ? "kh-row--selected" : ""].join(" ")}
                 {...(a.instanceId === selectedId ? { "aria-selected": true } : {})}
               >
-                <td className="kh-col-priority">
+                <td role="cell" className="kh-col-priority">
                   {!gone && <AlarmIndicator priority={a.priority} indication={alarmIndication(a)} />}
                 </td>
-                <td className="kh-num">{i18n.formatDateTime(a.stateAt, TIME)}</td>
-                <td>{i18n.equipmentName(a.area)}</td>
-                <td>
+                <td role="cell" className="kh-col-time kh-num">{i18n.formatDateTime(a.stateAt, TIME)}</td>
+                <td role="cell" className="kh-col-area">{i18n.equipmentName(a.area)}</td>
+                <td role="cell" className="kh-col-alarm">
                   {onSelect ? (
                     <button type="button" className="kh-link" onClick={() => onSelect(a)}>
                       {i18n.alarmText(a)}
@@ -230,12 +236,12 @@ export function AlarmList({ areas = [], selectedId = null, onSelect, alarms, onA
                     i18n.alarmText(a)
                   )}
                 </td>
-                <td className="kh-num">{i18n.formatNumber(a.value, { maximumFractionDigits: 2 })}</td>
-                <td>
+                <td role="cell" className="kh-col-value kh-num" data-label={i18n.t("alarmList.columns.value")}>{i18n.formatNumber(a.value, { maximumFractionDigits: 2 })}</td>
+                <td role="cell" className="kh-col-state">
                   {gone ? i18n.t("alarmList.gone") : i18n.t(`alarm.state.${a.state}`)}
                   {!gone && !a.originOnline && ` · ${i18n.t("alarm.lastKnown")}`}
                 </td>
-                <td>
+                <td role="cell" className={`kh-col-acked${a.acked || a.ackPending ? "" : " kh-cell--quiet"}`}>
                   {gone
                     ? ""
                     : a.ackPending
@@ -246,7 +252,7 @@ export function AlarmList({ areas = [], selectedId = null, onSelect, alarms, onA
                         : i18n.t("alarmList.ackedNoActor", { time: a.ackedAt ? i18n.formatDateTime(a.ackedAt, TIME) : "" })
                       : i18n.t("alarmList.notAcked")}
                 </td>
-                <td className="kh-col-action">
+                <td role="cell" className="kh-col-action">
                   {mayAck && !gone && !a.acked && (
                     <button type="button" className="kh-btn kh-btn--sm" onClick={() => ack([a.instanceId])}>
                       {i18n.t("alarmList.ack")}

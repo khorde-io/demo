@@ -6,7 +6,7 @@
  */
 
 import "./trend.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { pointPath, type MeasurementType, type PointId } from "@khorde/hmi-core";
 import { useHmi, useI18n } from "../context.tsx";
 
@@ -82,6 +82,7 @@ export interface TrendChartProps {
   max?: number;
   unit?: string;
   limits?: readonly { value: number; label: string }[];
+  /** The size it is designed at. It scales up from there, and is laid out again when narrower. */
   width?: number;
   height?: number;
   label: string;
@@ -92,8 +93,30 @@ export interface TrendChartProps {
 const PAD = { left: 52, right: 16, top: 12, bottom: 28 };
 const DASH = ["", "8 5", "2 4", "12 4 2 4"];
 
-export function TrendChart({ series, from, to, min, max, unit, limits = [], width = 720, height = 260, label, message }: TrendChartProps) {
+/** The chart never gets flatter than this when it is narrow. */
+const MIN_HEIGHT = 180;
+
+/** The width the element is drawn at, or null before it is known. */
+function useDrawnWidth(el: RefObject<HTMLElement | null>): number | null {
+  const [width, setWidth] = useState<number | null>(null);
+  useEffect(() => {
+    if (!el.current || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([entry]) => {
+      const w = Math.round(entry?.contentRect.width ?? 0);
+      if (w > 0) setWidth(w);
+    });
+    ro.observe(el.current);
+    return () => ro.disconnect();
+  }, [el]);
+  return width;
+}
+
+export function TrendChart({ series, from, to, min, max, unit, limits = [], width: designWidth = 720, height: designHeight = 260, label, message }: TrendChartProps) {
   const i18n = useI18n();
+  // Narrower than designed, it is laid out again at that width, so the text keeps its size instead of shrinking with the drawing.
+  const figure = useRef<HTMLElement>(null);
+  const width = Math.min(designWidth, useDrawnWidth(figure) ?? designWidth);
+  const height = Math.max(Math.min(MIN_HEIGHT, designHeight), Math.round((designHeight * width) / designWidth));
   const all = series.flatMap((s) => s.v.filter((v, i): v is number => v !== null && (s.t[i] ?? 0) >= from && (s.t[i] ?? 0) <= to));
   const lims = limits.map((l) => l.value);
   let lo = min ?? Math.min(...all, ...lims);
@@ -110,13 +133,14 @@ export function TrendChart({ series, from, to, min, max, unit, limits = [], widt
   const y = (v: number) => PAD.top + plotH - ((v - lo) / (hi - lo)) * plotH;
 
   const span = to - from;
-  const stepMs = [60e3, 5 * 60e3, 15 * 60e3, 30 * 60e3, 3600e3, 3 * 3600e3, 6 * 3600e3, 24 * 3600e3].find((s) => span / s <= 7) ?? 24 * 3600e3;
+  const maxTicks = Math.min(7, Math.max(1, Math.floor(plotW / 60)));
+  const stepMs = [60e3, 5 * 60e3, 15 * 60e3, 30 * 60e3, 3600e3, 3 * 3600e3, 6 * 3600e3, 24 * 3600e3].find((s) => span / s <= maxTicks) ?? 24 * 3600e3;
   const xTicks: number[] = [];
   for (let t = Math.ceil(from / stepMs) * stepMs; t <= to; t += stepMs) xTicks.push(t);
   const timeFmt: Intl.DateTimeFormatOptions = stepMs >= 24 * 3600e3 ? { day: "2-digit", month: "short" } : { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
 
   return (
-    <figure className="kh-trend">
+    <figure ref={figure} className="kh-trend">
       <svg className="kh-trend-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
         {yTicks.map((v) => (
           <g key={v}>

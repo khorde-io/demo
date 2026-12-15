@@ -1,5 +1,5 @@
-import { AckForm, AlarmIndicator, AlarmList, ShelvedAlarmList, ShelveForm, alarmIndication, useAlarms, useI18n } from "@khorde/hmi-react";
-import { useState } from "react";
+import { AckForm, AlarmIndicator, AlarmList, ShelvedAlarmList, ShelveForm, alarmIndication, useAlarms, useCompact, useI18n } from "@khorde/hmi-react";
+import { useEffect, useRef, useState } from "react";
 import { focusOf, type PageId } from "../navigation.ts";
 
 const AREAS = [
@@ -21,6 +21,7 @@ function equipmentOf(name: string, area: string): string | null {
 /**
  * L4: the live list with a detail panel, and the shelved alarms under it.
  * Acknowledge (with a note) and shelve here; the history is the event log.
+ * On a small display the selected alarm takes the list's place, with a way back.
  */
 export function AlarmsScreen({ onNavigate }: { onNavigate: (page: PageId, focus?: string) => void }) {
   const i18n = useI18n();
@@ -30,17 +31,37 @@ export function AlarmsScreen({ onNavigate }: { onNavigate: (page: PageId, focus?
   const [shelves, setShelves] = useState(0);
   const selected = alarms.find((a) => a.instanceId === selectedId) ?? null;
   const equipment = selected ? equipmentOf(selected.name, selected.area) : null;
+  const compact = useCompact();
+  const detailOnly = compact && selected !== null;
+  const back = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  // The list stays mounted while hidden, so it keeps its filters and page, and
+  // focus on the row that was opened brings it back into view.
+  useEffect(() => {
+    if (!detailOnly) return;
+    back.current?.focus();
+    return () => opener.current?.focus();
+  }, [detailOnly]);
+  const select = (id: string) => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSelectedId(id);
+  };
 
   return (
     <div className="page page--alarms">
-      <section className="page-panel">
-        <AlarmList areas={AREAS} selectedId={selectedId} onSelect={(a) => setSelectedId(a.instanceId)} />
+      <section className="page-panel" hidden={detailOnly}>
+        <AlarmList areas={AREAS} selectedId={selectedId} onSelect={(a) => select(a.instanceId)} />
         <h2 className="eyebrow">Shelved</h2>
         <ShelvedAlarmList refreshKey={shelves} />
       </section>
-      <aside className="page-panel" aria-label="Selected alarm">
+      <aside className="page-panel" aria-label="Selected alarm" hidden={compact && !detailOnly}>
         {selected ? (
           <>
+            {compact && (
+              <button ref={back} type="button" className="kh-btn detail-back" onClick={() => setSelectedId(null)}>
+                <span aria-hidden="true">‹</span> Alarm list
+              </button>
+            )}
             <span className="eyebrow">Selected alarm</span>
             <div className="detail-title">
               <AlarmIndicator priority={selected.priority} indication={alarmIndication(selected)} size={28} />

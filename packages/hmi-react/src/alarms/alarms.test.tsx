@@ -218,7 +218,7 @@ describe("alarm list held rows", () => {
 describe("alarm list", () => {
   it("lists every alarm with its dictionary text, bold while unacknowledged", () => {
     const html = render(<AlarmList alarms={LIST} canAck />);
-    expect(count(html, "<tr ")).toBe(3);
+    expect(count(html, `<tr role="row" class=`)).toBe(3);
     expect(count(html, "kh-row--unacked")).toBe(2);
     expect(html).toContain("WTG 14 converter fault");
     expect(html).toContain("operator1 · ");
