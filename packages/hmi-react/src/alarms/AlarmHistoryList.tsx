@@ -165,27 +165,27 @@ export function AlarmHistoryList({ from, to, filter, entries, pageSize = 50 }: A
       {exporting === "failed" && <p className="kh-empty">{i18n.t("alarmHistory.exportFailed")}</p>}
       {shown.status === "ready" && (
         <div className="kh-table-wrap">
-          <table className="kh-table">
-            <thead>
-              <tr>
+          <table className="kh-table kh-table--cards" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
                 {(["time", "priority", "area", "alarm", "value", "change", "by", "note"] as const).map((c) => (
-                  <th key={c} scope="col" className={`kh-col-${c}`}>
+                  <th key={c} role="columnheader" scope="col" className={`kh-col-${c}`}>
                     {i18n.t(`alarmHistory.columns.${c}`)}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {pageRows.map((e, i) => (
-                <tr key={`${e.origin}:${e.instanceId}:${e.kind}:${e.timestamp.getTime()}:${start + i}`}>
-                  <td className="kh-num">{i18n.formatDateTime(e.timestamp, STAMP)}</td>
-                  <td className="kh-col-priority">{e.priority !== null && <AlarmIndicator priority={e.priority} indication="active-acked" />}</td>
-                  <td>{e.kind === "GAP" ? e.origin : i18n.equipmentName(e.area)}</td>
-                  <td>{journalSubject(i18n, e)}</td>
-                  <td className="kh-num">{e.value !== null && i18n.formatNumber(e.value, { maximumFractionDigits: 2 })}</td>
-                  <td>{i18n.t(`alarmHistory.change.${e.kind}`)}</td>
-                  <td>{actorOf(e)}</td>
-                  <td className="kh-col-note">{noteOf(i18n, e)}</td>
+                <tr key={`${e.origin}:${e.instanceId}:${e.kind}:${e.timestamp.getTime()}:${start + i}`} role="row">
+                  <td role="cell" className="kh-col-time kh-num">{i18n.formatDateTime(e.timestamp, STAMP)}</td>
+                  <td role="cell" className="kh-col-priority">{e.priority !== null && <AlarmIndicator priority={e.priority} indication="active-acked" />}</td>
+                  <td role="cell" className="kh-col-area">{e.kind === "GAP" ? e.origin : i18n.equipmentName(e.area)}</td>
+                  <td role="cell" className="kh-col-alarm">{journalSubject(i18n, e)}</td>
+                  <td role="cell" className="kh-col-value kh-num" data-label={i18n.t("alarmHistory.columns.value")}>{e.value !== null && i18n.formatNumber(e.value, { maximumFractionDigits: 2 })}</td>
+                  <td role="cell" className="kh-col-change">{i18n.t(`alarmHistory.change.${e.kind}`)}</td>
+                  <td role="cell" className="kh-col-by">{actorOf(e)}</td>
+                  <td role="cell" className="kh-col-note">{noteOf(i18n, e)}</td>
                 </tr>
               ))}
             </tbody>

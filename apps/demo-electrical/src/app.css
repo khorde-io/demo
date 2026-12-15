@@ -86,8 +86,10 @@ html, body, #root { height: 100%; }
 
 .page { padding: var(--space-6); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); color: var(--text-value); align-content: start; }
 .page--alarms { grid-template-columns: minmax(0, 1fr) minmax(0, 400px); }
-@media (max-width: 1200px) { .page--alarms { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1320px) { .page--alarms { grid-template-columns: minmax(0, 1fr); } }
 .page-panel { background: var(--proc-surface); border: 1px solid var(--proc-border); border-radius: 12px; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.page-panel[hidden] { display: none; }
+.detail-back { align-self: flex-start; scroll-margin: 24px; }
 .page-wide { grid-column: 1 / -1; }
 .eyebrow { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-label); }
 .note { margin: 0; color: var(--text-label); font-size: 13px; }
@@ -203,8 +205,7 @@ button.kpi:hover { border-color: var(--proc-static); }
 .comms-turbines { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
 .comms-turbine { font: inherit; color: inherit; width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--proc-bg); border: 1px solid var(--proc-border); border-radius: 8px; cursor: pointer; }
 .comms-turbine--offline, .comms-turbine--unknown { border-style: dashed; border-width: 2px; }
-.events-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.events-bar .eyebrow { margin-right: auto; }
+.events-title { margin-right: auto; }
 
 /* ── performance bench ─────────────────────────────────────────────────── */
 .perf-alarms { margin: 0 var(--space-6) var(--space-6); max-height: 40vh; overflow: auto; }
@@ -213,3 +214,40 @@ button.kpi:hover { border-color: var(--proc-static); }
 .perf-name { font-family: var(--hmi-mono); font-size: 11px; color: var(--text-label); }
 .perf-problem { color: var(--text-strong); font-weight: 600; }
 .perf-result { grid-template-columns: 110px minmax(0, 1fr) 110px minmax(0, 1fr) 110px minmax(0, 1fr); }
+
+/* ── small displays ────────────────────────────────────────────────────── */
+/* Covered by the faceplate, so out of the keyboard's way too. */
+.kh-shell--compact .stage-drawing--with-panel { visibility: hidden; padding-right: 0; }
+.kh-shell--compact .events-refresh { min-height: 44px; }
+.kh-shell--compact .fp-device-actions .kh-cmdbtn { flex: 1 1 0; }
+@media (min-width: 601px) and (max-width: 1280px) {
+  .ov-grid, .ov-wind { grid-column: span 6; }
+}
+@media (max-width: 600px) {
+  .page, .overview, .farm { padding: 12px; gap: 12px; }
+  .page-panel { padding: 14px; }
+  .page--comms { grid-template-columns: minmax(0, 1fr); }
+  .spark-list { grid-template-columns: minmax(0, 1fr); }
+
+  .kpis { gap: 12px; }
+  .kpi { padding: 12px 14px; }
+  .kpi-value { font-size: 28px; }
+  .kpi-unit { font-size: 14px; }
+  .kpi .eyebrow { letter-spacing: 0.04em; }
+  .ov-state-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ov-feeder { grid-template-columns: 36px minmax(0, 1fr) 118px; min-height: 44px; }
+  .ov-feeder > .num { text-align: right; }
+  .kh-table.ov-alarm-table :is(th, td) { padding-left: 4px; padding-right: 4px; }
+
+  .farm-feeder { padding: 12px; }
+  .farm-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* The commands go under the device's name, wide enough for a thumb. */
+  .fp-devices li { grid-template-columns: 56px minmax(0, 1fr); padding: 10px 12px; }
+  .fp-devices .fp-device-actions { grid-column: 1 / -1; }
+  .fp-row > .fp-device-actions { flex: 1 0 100%; }
+  .fp-values { gap: 16px; }
+  .fp-statuses { gap: 6px 16px; }
+  .fp-status { gap: 6px; }
+}
+@media (min-width: 360px) and (max-width: 600px) { .ov-alarm-table :is(th, td) { white-space: nowrap; } }

@@ -1,4 +1,4 @@
-import { AlarmHistoryList } from "@khorde/hmi-react";
+import { AlarmHistoryList, FilterBar } from "@khorde/hmi-react";
 import { useMemo, useState } from "react";
 
 const RANGES = [
@@ -42,8 +42,15 @@ export function EventsScreen() {
   return (
     <div className="page">
       <section className="page-panel page-wide">
-        <div className="events-bar">
-          <h2 className="eyebrow">Event log</h2>
+        <FilterBar
+          title={<h2 className="eyebrow events-title">Event log</h2>}
+          active={(area === "all" ? 0 : 1) + (kind === "all" ? 0 : 1)}
+          actions={
+            <button type="button" className="kh-btn kh-btn--sm events-refresh" onClick={() => setNow(Date.now())}>
+              Refresh
+            </button>
+          }
+        >
           <div className="kh-seg" role="group" aria-label="Time range">
             {RANGES.map((r) => (
               <button key={r.id} type="button" aria-pressed={range === r.id} onClick={() => pick(setRange)(r.id)}>
@@ -65,10 +72,7 @@ export function EventsScreen() {
               </button>
             ))}
           </div>
-          <button type="button" className="kh-btn kh-btn--sm" onClick={() => setNow(Date.now())}>
-            Refresh
-          </button>
-        </div>
+        </FilterBar>
         <AlarmHistoryList from={span.from} to={span.to} filter={filter} />
       </section>
     </div>

@@ -61,31 +61,31 @@ export function ShelvedAlarmList({ areas = [], refreshKey, refreshEveryMs = 30_0
       {load.status === "ready" && list.length === 0 && <p className="kh-empty">{i18n.t("shelvedList.none")}</p>}
       {list.length > 0 && (
         <div className="kh-table-wrap">
-          <table className="kh-table">
-            <thead>
-              <tr>
+          <table className="kh-table kh-table--cards" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
                 {(["area", "alarm", "state", "until", "by", "reason", "action"] as const).map((c) => (
-                  <th key={c} scope="col" className={`kh-col-${c}`}>
+                  <th key={c} role="columnheader" scope="col" className={`kh-col-${c}`}>
                     {i18n.t(`shelvedList.columns.${c}`)}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {list.map((a) => (
-                <tr key={a.key}>
-                  <td>{i18n.equipmentName(a.area)}</td>
-                  <td>{i18n.alarmText(a)}</td>
-                  <td>
+                <tr key={a.key} role="row">
+                  <td role="cell" className="kh-col-area">{i18n.equipmentName(a.area)}</td>
+                  <td role="cell" className="kh-col-alarm">{i18n.alarmText(a)}</td>
+                  <td role="cell" className="kh-col-state">
                     {i18n.t(`alarm.state.${a.state}`)}
                     {!a.originOnline && ` · ${i18n.t("alarm.lastKnown")}`}
                   </td>
-                  <td className="kh-num">
+                  <td role="cell" className="kh-col-until kh-num" data-label={i18n.t("shelvedList.columns.until")}>
                     {a.shelve.mode === "ONE_SHOT" ? i18n.t("shelvedList.untilReturn", { time: i18n.formatDateTime(a.shelve.until, TIME) }) : i18n.formatDateTime(a.shelve.until, TIME)}
                   </td>
-                  <td>{a.shelve.shelvedBy}</td>
-                  <td className="kh-col-note">{a.shelve.reason}</td>
-                  <td className="kh-col-action">
+                  <td role="cell" className="kh-col-by" data-label={i18n.t("shelvedList.columns.by")}>{a.shelve.shelvedBy}</td>
+                  <td role="cell" className="kh-col-note" data-label={i18n.t("shelvedList.columns.reason")}>{a.shelve.reason}</td>
+                  <td role="cell" className="kh-col-action">
                     {mayUnshelve && (
                       <button type="button" className="kh-btn kh-btn--sm" onClick={() => void unshelve(a)}>
                         {i18n.t("shelvedList.unshelve")}

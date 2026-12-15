@@ -71,6 +71,8 @@ hub): no violations on any of the 13 views.**
   tall. Text dropped from the screen there (the user's name, the alarm's area
   and state) is still read out. The More panel closes with Escape and gives
   focus back to its button.
+- The lists keep their table roles in the markup, because drawing rows as cards
+  would otherwise drop them. The filter button says how many filters are on.
 - Regular buttons and menu items are 44 px tall (`--hmi-target-min`). The
   compact command buttons in faceplate lists are 32 px, above WCAG 2.2's
   24 px minimum (2.5.8).

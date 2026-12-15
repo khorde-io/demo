@@ -28,6 +28,7 @@ export { layoutLadder, DEFAULT_METRICS, type Ladder, type LadderMetrics, type Ga
 export { describeCondition, currentValueText, OP_SYMBOL, type ConditionText } from "./interlock/labels.ts";
 
 // alarms
+export { FilterBar, type FilterBarProps } from "./alarms/FilterBar.tsx";
 export { AlarmList, type AlarmListProps, type AreaFilter } from "./alarms/AlarmList.tsx";
 export { AckForm, SHELVE_MINUTES, ShelveForm } from "./alarms/AlarmActions.tsx";
 export { ShelvedAlarmList, type ShelvedAlarmListProps } from "./alarms/ShelvedAlarmList.tsx";

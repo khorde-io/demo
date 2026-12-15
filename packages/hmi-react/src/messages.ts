@@ -68,6 +68,10 @@ export const reactMessages = {
     energized: "energized",
     deEnergized: "de-energized",
   },
+  filterBar: {
+    toggle: "Filters",
+    toggleActive: "Filters ({count} on)",
+  },
   alarmList: {
     label: "Active alarms",
     area: "Area",

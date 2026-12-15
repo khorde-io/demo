@@ -105,5 +105,16 @@ matters least to stay on one row. On a phone or an upright tablet
 the latest alarm on one line, and a `BottomNav` in place of the menu and the
 footer. Its More panel holds the remaining pages and a short footer (the demo
 leaves out the development pages there), and a line
-above the bar appears when the API link, an agent or a site is not online. A
-screen reads `useCompact()` when it needs a small-display layout of its own.
+above the bar appears when the API link, an agent or a site is not online.
+
+Screens adapt in three ways:
+
+- **By their own width**, for anything that can sit in a narrow panel on any
+  display. The alarm, shelved and event lists draw their table rows as cards
+  below 800 px, and `FilterBar` folds the filters behind a button that says how
+  many are on. `TrendChart` is laid out again at the width it gets, so its text
+  keeps its size.
+- **By the compact shell**, for what takes the whole view there: faceplates
+  and command dialogs, with the dialog's buttons always in reach.
+- **By `useCompact()`**, when a screen needs a different flow: the alarm
+  details replace the list, with a way back.

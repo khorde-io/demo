@@ -10,13 +10,14 @@ import {
   CommandButton,
   InterlockPanel,
   TrendChart,
+  useCompact,
   useI18n,
   useInterlock,
   usePoint,
   useTrend,
   type AnalogBarProps,
 } from "@khorde/hmi-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { AGENT_OF } from "../plant.ts";
 
 const num = (v: { value: unknown } | undefined) => (typeof v?.value === "number" ? v.value : null);
@@ -126,7 +127,20 @@ export function CommandButtons({
 /** The interlock of the command picked with "Why?", or a hint. */
 export function Explained({ command, verb }: { command: CommandKey | null; verb: string }) {
   const view = useInterlock(command);
-  return command ? <InterlockPanel view={view} command={verb} /> : <p className="note">Pick "Why?" next to a command to see what allows it.</p>;
+  const compact = useCompact();
+  const box = useRef<HTMLDivElement>(null);
+  const picked = command ? `${command.equipment}.${command.name}` : null;
+  const settled = view.detail !== null || view.error !== null;
+  // On a small display it is below the fold, so "Why?" would seem to do
+  // nothing. Once settled it has its full height, so all of it comes into view.
+  useEffect(() => {
+    if (compact && picked && settled) box.current?.scrollIntoView?.({ block: "nearest" });
+  }, [compact, picked, settled]);
+  return (
+    <div ref={box} className="fp-explained">
+      {command ? <InterlockPanel view={view} command={verb} /> : <p className="note">Pick "Why?" next to a command to see what allows it.</p>}
+    </div>
+  );
 }
 
 /** A trend of the last minutes. */
