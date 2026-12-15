@@ -5,7 +5,7 @@
  */
 
 import "./faceplate.css";
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { useI18n } from "../context.tsx";
 
 export interface FaceplateTab {
@@ -32,8 +32,20 @@ export function Faceplate({ eyebrow, title, subtitle, tabs, activeTab, onTabChan
   const panel = useRef<HTMLDivElement>(null);
   const active = tabs.find((t) => t.id === activeTab) ?? tabs[0];
 
+  // Noted before the browser paints: a screen may hide what opened the
+  // faceplate, and the browser then takes the focus off it.
+  const opener = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    opener.current ??= document.activeElement;
+  }, []);
   useEffect(() => {
     panel.current?.focus();
+    return () => {
+      // Back to what opened it, unless the focus already went somewhere else.
+      const now = document.activeElement;
+      const back = opener.current;
+      if ((!now || now === document.body) && (back instanceof HTMLElement || back instanceof SVGElement)) back.focus({ preventScroll: true });
+    };
   }, []);
 
   const onKeyDown = (e: KeyboardEvent) => {

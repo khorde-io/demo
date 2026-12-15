@@ -15,6 +15,8 @@ export { BoundBreaker, BoundDisconnector, BoundEarthingSwitch, BoundWindTurbine,
 export { SymbolSvg } from "./symbols/SymbolSvg.tsx";
 export { useEnergization } from "./topology/useEnergization.ts";
 
+export { PanZoom, type PanZoomProps } from "./panzoom/PanZoom.tsx";
+
 // widgets
 export { AlarmIndicator, AnalogBar, AnalogValue, StatusDot, alarmIndication, type AnalogBarProps, type AnalogValueProps, type Connectivity } from "./widgets/widgets.tsx";
 export { TurbineTile, type TurbineTileProps } from "./widgets/TurbineTile.tsx";

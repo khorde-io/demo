@@ -20,10 +20,10 @@ import {
   usePoint,
   type SymbolAlarm,
 } from "@khorde/hmi-react";
-import { bayById, plant, turbinesOf } from "../plant.ts";
+import { bayById, plant, turbineRange } from "../plant.ts";
 import { useEquipmentAlarms } from "../useEquipmentAlarm.ts";
 import { SvgValue } from "./SvgValue.tsx";
-import { buildNetwork, mid, out } from "./topology.ts";
+import { mid, network, out } from "./topology.ts";
 
 export const SLD_WIDTH = 1800;
 export const SLD_HEIGHT = 1080;
@@ -65,8 +65,6 @@ const BUS_SPAN = {
   "vds.sub.mv.a": [120, 820],
   "vds.sub.mv.b": [980, 1680],
 } as const;
-
-const network = buildNetwork(plant);
 
 export interface SingleLineProps {
   /** Equipment whose faceplate is open, highlighted in the drawing. */
@@ -192,10 +190,9 @@ function LowerBay({ ctx, bay }: { ctx: Ctx; bay: Bay }) {
   const i18n = useI18n();
   const x = BAY_X[bay.id] as number;
   const bus = bay.bus === "a" ? "vds.sub.mv.a" : "vds.sub.mv.b";
-  const turbines = bay.kind === "feeder" ? turbinesOf(bay.id) : [];
   const caption =
     bay.kind === "feeder"
-      ? `${i18n.equipmentName(bay.id)} · ${turbines[0]?.label ?? ""}–${turbines.at(-1)?.label.replace(/^WTG /, "") ?? ""}`
+      ? `${i18n.equipmentName(bay.id)} · ${turbineRange(bay.id)}`
       : bay.kind === "aux"
         ? "Aux 0.38 kV"
         : "Spare";

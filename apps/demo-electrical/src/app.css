@@ -220,6 +220,25 @@ button.kpi:hover { border-color: var(--proc-static); }
 .kh-shell--compact .stage-drawing--with-panel { visibility: hidden; padding-right: 0; }
 .kh-shell--compact .events-refresh { min-height: 44px; }
 .kh-shell--compact .fp-device-actions .kh-cmdbtn { flex: 1 1 0; }
+/* The substation: bays in a list, or the single-line to pan and zoom. */
+.stage-drawing--views { flex-direction: column; justify-content: flex-start; padding: 0; }
+.stage-drawing--views > :last-child { flex: 1 1 0; min-height: 0; }
+.stage-views { flex: none; margin: 12px 12px 0; align-self: stretch; }
+.stage-views button { flex: 1 1 0; min-height: 44px; justify-content: center; }
+.stage-drawing--views .sld { display: block; max-height: none; }
+.bays { overflow: auto; padding: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; align-content: start; }
+.page-panel.bay-group { padding: 14px 14px 4px; gap: 8px; }
+.bay-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.bay-group ul { list-style: none; margin: 0 -14px; padding: 0; }
+.bay-group li { border-top: 1px solid var(--proc-border); }
+.bay-row { font: inherit; color: inherit; text-align: left; width: 100%; min-height: 64px; box-sizing: border-box; padding: 6px 14px; background: none; border: 0; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) 106px 72px; gap: 8px; align-items: center; }
+.bay-row:focus-visible { outline: 3px solid var(--focus-color); outline-offset: -3px; }
+.bay-name { display: flex; flex-direction: column; gap: 2px; font-size: 14px; min-width: 0; }
+.bay-name .label, .bay-values .label { font-size: 12px; }
+.bay-marks { display: flex; align-items: center; gap: 6px; }
+.bay-symbols { display: flex; gap: 2px; }
+.bay-device { display: flex; flex-direction: column; align-items: center; font-size: 11px; color: var(--text-label); white-space: nowrap; }
+.bay-values { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: nowrap; }
 @media (min-width: 601px) and (max-width: 1280px) {
   .ov-grid, .ov-wind { grid-column: span 6; }
 }

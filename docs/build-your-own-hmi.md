@@ -154,6 +154,9 @@ Symbols are pure SVG groups centred on `(x, y)`: props in, drawing out. The
   The demo's `sld/topology.ts` is the Ventos da Serra wiring built this way.
 - **Alarms on symbols**: `useEquipmentAlarms()` in the demo picks the most
   urgent alarm whose name starts with the equipment id.
+- **Small displays**: put a wide drawing in `<PanZoom width={…} height={…}>` to
+  pan and zoom it, and give operators a list of the same equipment to work
+  from (the demo's `sld/BayList.tsx`).
 - Draw single-lines by hand (TSX) where the drawing matters. Lay out
   repetitive things, such as the turbine tiles, from the plant description,
   so a different count needs no screen change.

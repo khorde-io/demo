@@ -117,4 +117,5 @@ Screens adapt in three ways:
 - **By the compact shell**, for what takes the whole view there: faceplates
   and command dialogs, with the dialog's buttons always in reach.
 - **By `useCompact()`**, when a screen needs a different flow: the alarm
-  details replace the list, with a way back.
+  details replace the list, with a way back, and the substation opens as a list
+  of bays, with the single-line in a `PanZoom` one tap away.

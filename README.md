@@ -180,7 +180,7 @@ simulator's settings and the performance-bench points.
 | Route | Level | Screen |
 |---|---|---|
 | `#overview` | L1 | Export against what the wind allows, grid connection, wind, alarms by area, feeders and transformer loading, the day's export. |
-| `#substation` | L2 | The 138/34.5 kV single-line, energized from the measured voltages. Every device and transformer opens its faceplate. |
+| `#substation` | L2 | The 138/34.5 kV single-line, energized from the measured voltages. Every device and transformer opens its faceplate. On a phone, a list of the bays first, and the single-line to pan and zoom. |
 | `#windfarm` | L2 | Turbine tiles by collector feeder, laid out from the plant description. |
 | `#alarms`, `#events` | L4 | The live alarm list (ack here) and the event log over a chosen range. |
 | `#trends`, `#comms` | L4 | Trends, and the health of the hub link, the agents and each turbine's link. |
