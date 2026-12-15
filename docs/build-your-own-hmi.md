@@ -62,12 +62,16 @@ for `start()` with React's `use()`.
 ```tsx
 <HmiProvider hmi={hmi}>
   <AuthGate auth={hmi.auth} site={config.siteName}>
-    <AppShell title="Overview" header={<Header … />} footer={<Footer agents={…} />}>
+    <AppShell title="Overview" header={<Header … />} footer={<Footer agents={…} />} compactNav={<BottomNav … />}>
       <Overview />
     </AppShell>
   </AuthGate>
 </HmiProvider>
 ```
+
+`compactNav` takes the footer's place on phones and upright tablets. Give
+`BottomNav` the same menu as the `Header`, the agents, and the `Footer` as its
+children. Without it the shell keeps its full header at every size.
 
 Sign-in always shows the identity provider's account picker, and sign-out
 ends the session there too, so a shared control-room screen can change hands.

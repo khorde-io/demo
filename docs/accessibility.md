@@ -67,6 +67,10 @@ hub): no violations on any of the 13 views.**
   allows motion (`prefers-reduced-motion`).
 - Alarm priority is never told by colour alone (shape, colour and number), and
   neither is any other state.
+- On a small display the menu bar, the alarm counts and Ack are at least 44 px
+  tall. Text dropped from the screen there (the user's name, the alarm's area
+  and state) is still read out. The More panel closes with Escape and gives
+  focus back to its button.
 - Regular buttons and menu items are 44 px tall (`--hmi-target-min`). The
   compact command buttons in faceplate lists are 32 px, above WCAG 2.2's
   24 px minimum (2.5.8).
