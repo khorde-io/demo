@@ -98,5 +98,12 @@ drift apart. The turbine count per feeder is a setting; the substation
 single-line is drawn by hand, so the four feeders are fixed. See
 [sim/README.md](../sim/README.md).
 
-The display is one 1920×1080 screen. The shell doesn't fix a size, so each
-project chooses its own.
+The main display is one 1920×1080 screen. The shell doesn't fix a size, so
+each project chooses its own. On narrower windows the header drops what
+matters least to stay on one row. On a phone or an upright tablet
+(`COMPACT_QUERY` in `hmi-react`) the shell turns compact: one short header row,
+the latest alarm on one line, and a `BottomNav` in place of the menu and the
+footer. Its More panel holds the remaining pages and a short footer (the demo
+leaves out the development pages there), and a line
+above the bar appears when the API link, an agent or a site is not online. A
+screen reads `useCompact()` when it needs a small-display layout of its own.

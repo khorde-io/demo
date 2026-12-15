@@ -6,6 +6,7 @@
 export const reactMessages = {
   shell: {
     mainNav: "Main",
+    more: "More",
     alarmSummary: "Alarm summary",
     priorityCount: "Priority {priority}: {count} alarms, {unacked} not acknowledged",
     priorityLabel: "Priority {priority}:",

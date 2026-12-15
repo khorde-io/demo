@@ -1,9 +1,10 @@
-import { AppShell, AuthGate, Footer, Header, HmiProvider, roleKey, useI18n, useReadable } from "@khorde/hmi-react";
+import { AppShell, AuthGate, BottomNav, Footer, Header, HmiProvider, roleKey, useI18n, useReadable } from "@khorde/hmi-react";
 import { SCENARIOS, type Scenario } from "@khorde/demo-plant/sim";
 import { Suspense, use, useEffect, useState } from "react";
 import { startOnce, type Booted } from "./boot.ts";
 import { InterlockWorkbench, type BenchCommand } from "./InterlockWorkbench.tsx";
 import { DEV_PAGES, PAGES, parseRoute, routeHash, type PageId, type Route } from "./navigation.ts";
+import { navIcon } from "./navIcons.tsx";
 import { plant } from "./plant.ts";
 import { AlarmsScreen } from "./screens/AlarmsScreen.tsx";
 import { CommsScreen } from "./screens/CommsScreen.tsx";
@@ -80,13 +81,48 @@ function Frame({ booted }: { booted: Booted }) {
   })();
 
   const pageLabel = [...PAGES, ...DEV_PAGES].find((p) => p.id === route.page)?.label ?? "";
+  const nav = PAGES.map((p) => ({ id: p.id, label: p.label, href: `#${p.id}`, icon: navIcon(p.id) }));
+  const pickers = (
+    <>
+      {site && (
+        <label className="footer-theme">
+          Scenario
+          <select
+            value={scenario}
+            onChange={(e) => {
+              const s = e.target.value as Scenario;
+              setScenario(s);
+              site.scenario(s);
+            }}
+          >
+            {SCENARIOS.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label className="footer-theme">
+        Theme
+        <select value={theme} onChange={(e) => hmi.theme.set(e.target.value)}>
+          {hmi.theme.list().map((t) => (
+            <option key={t.id} value={t.id}>
+              {i18n.t(t.nameKey)}
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
+  );
+  const version = <span>{site ? "In-browser simulator" : hmi.config.api.http} · Khorde HMI demo v0.1</span>;
   return (
     <AppShell
       title={route.focus ? `${pageLabel}: ${i18n.equipmentName(route.focus)}` : pageLabel}
       header={
         <Header
           site={{ name: hmi.config.siteName, subtitle: SUBTITLE, logo: LOGO }}
-          nav={PAGES.map((p) => ({ id: p.id, label: p.label, href: `#${p.id}` }))}
+          nav={nav}
           active={route.page}
           onNavigate={(id) => navigate(id as PageId)}
           breadcrumb={crumbs(route, (id) => i18n.equipmentName(id))}
@@ -99,42 +135,23 @@ function Frame({ booted }: { booted: Booted }) {
       }
       footer={
         <Footer agents={beats}>
-          {site && (
-            <label className="footer-theme">
-              Scenario
-              <select
-                value={scenario}
-                onChange={(e) => {
-                  const s = e.target.value as Scenario;
-                  setScenario(s);
-                  site.scenario(s);
-                }}
-              >
-                {SCENARIOS.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <label className="footer-theme">
-            Theme
-            <select value={theme} onChange={(e) => hmi.theme.set(e.target.value)}>
-              {hmi.theme.list().map((t) => (
-                <option key={t.id} value={t.id}>
-                  {i18n.t(t.nameKey)}
-                </option>
-              ))}
-            </select>
-          </label>
+          {pickers}
           {DEV_PAGES.map((p) => (
             <a key={p.id} className="footer-link" href={`#${p.id}`}>
               {p.label}
             </a>
           ))}
-          <span>{site ? "In-browser simulator" : hmi.config.api.http} · Khorde HMI demo v0.1</span>
+          {version}
         </Footer>
+      }
+      compactNav={
+        <BottomNav nav={nav} active={route.page} onNavigate={(id) => navigate(id as PageId)} agents={beats}>
+          {/* Without the development pages: they are made for a large display. */}
+          <Footer agents={beats}>
+            {pickers}
+            {version}
+          </Footer>
+        </BottomNav>
       }
     >
       {screen}

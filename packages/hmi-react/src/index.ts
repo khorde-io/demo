@@ -3,6 +3,8 @@ export { reactMessages } from "./messages.ts";
 
 // shell
 export { AppShell, Footer, Header, bannerAlarm, roleKey, type AppShellProps, type Crumb, type FooterProps, type HeaderProps, type NavItem } from "./shell/shell.tsx";
+export { BottomNav, type BottomNavProps } from "./shell/BottomNav.tsx";
+export { COMPACT_QUERY, useCompact } from "./shell/compact.ts";
 
 // symbols
 export * from "./symbols/types.ts";

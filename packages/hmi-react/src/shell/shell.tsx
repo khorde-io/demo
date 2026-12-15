@@ -2,21 +2,30 @@
  * The application frame: header (site, navigation, alarm summary, clock,
  * user), the latest-alarm strip with the breadcrumb, the view area, and the
  * footer (connection and agent health). Everything a project changes is a
- * prop: menu items, site name, the canvas size of its displays.
+ * prop: menu items, site name, the canvas size of its displays. On a phone or
+ * an upright tablet the frame turns compact, with its menu in a `BottomNav`.
  */
 
 import "./shell.css";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { SCADA_ROLES, type Alarm, type AlarmPriority, type ConnectionState, type Heartbeat } from "@khorde/hmi-core";
-import { useAlarms, useConnection, useI18n } from "../context.tsx";
+import { SCADA_ROLES, type Alarm, type AlarmPriority } from "@khorde/hmi-core";
+import { useAlarms, useI18n } from "../context.tsx";
 import { AlarmShape } from "../symbols/parts.tsx";
-import { alarmIndication, AlarmIndicator, StatusDot, type Connectivity } from "../widgets/widgets.tsx";
+import { alarmIndication, AlarmIndicator, StatusDot } from "../widgets/widgets.tsx";
+import { COMPACT_QUERY, CompactContext, useCompact, useMediaQuery } from "./compact.ts";
+import { useHealth, type HealthSources } from "./health.ts";
 
 // ── AppShell ──────────────────────────────────────────────────────────────
 
 export interface AppShellProps {
   header: ReactNode;
   footer?: ReactNode;
+  /**
+   * Takes the footer's place on a small display, usually a `BottomNav`. The
+   * header then leaves the menu to it. Without it, or with a `canvas`, the
+   * frame is never compact.
+   */
+  compactNav?: ReactNode;
   children: ReactNode;
   /**
    * Fixed design size of the display (1920 × 1080 for the demo). The whole
@@ -28,9 +37,11 @@ export interface AppShellProps {
   title?: string;
 }
 
-export function AppShell({ header, footer, children, canvas, title }: AppShellProps) {
+export function AppShell({ header, footer, compactNav, children, canvas, title }: AppShellProps) {
   const stage = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
+  const small = useMediaQuery(COMPACT_QUERY);
+  const compact = small && !canvas && compactNav !== undefined;
 
   useEffect(() => {
     const el = stage.current;
@@ -43,22 +54,26 @@ export function AppShell({ header, footer, children, canvas, title }: AppShellPr
   }, [canvas]);
 
   const frame = (
-    <div className="kh-shell" style={canvas ? { width: canvas.width, height: canvas.height, transform: `scale(${scale})` } : undefined}>
+    <div className={`kh-shell${compact ? " kh-shell--compact" : ""}`} style={canvas ? { width: canvas.width, height: canvas.height, transform: `scale(${scale})` } : undefined}>
       {header}
       {/* Focusable so a keyboard can scroll it even on a page with no controls. */}
       <main className="kh-shell-main" tabIndex={0} aria-label={title}>
         {title && <h1 className="kh-sr-only">{title}</h1>}
         {children}
       </main>
-      {footer}
+      {compact ? compactNav : footer}
     </div>
   );
-  return canvas ? (
-    <div className="kh-shell-stage" ref={stage}>
-      {frame}
-    </div>
-  ) : (
-    frame
+  return (
+    <CompactContext value={compact}>
+      {canvas ? (
+        <div className="kh-shell-stage" ref={stage}>
+          {frame}
+        </div>
+      ) : (
+        frame
+      )}
+    </CompactContext>
   );
 }
 
@@ -68,6 +83,8 @@ export interface NavItem {
   id: string;
   label: string;
   href?: string;
+  /** Drawn above the label in the compact shell's bar; decorative, so `aria-hidden`. */
+  icon?: ReactNode;
 }
 
 export interface Crumb {
@@ -183,17 +200,23 @@ function UserMenu({ user, onSwitchUser, onSignOut }: { user: { name: string; rol
         <UserChip name={user.name} role={user.role} />
       </button>
       {open && (
-        <div className="kh-user-pop" role="menu">
-          {onSwitchUser && (
-            <button type="button" role="menuitem" autoFocus onClick={pick(onSwitchUser)}>
-              {i18n.t("shell.switchUser")}
-            </button>
-          )}
-          {onSignOut && (
-            <button type="button" role="menuitem" autoFocus={!onSwitchUser} onClick={pick(onSignOut)}>
-              {i18n.t("shell.signOut")}
-            </button>
-          )}
+        <div className="kh-user-pop">
+          {/* Narrow headers show only the avatar, so the name is here too. */}
+          <p className="kh-user-pop-who">
+            {user.name} <span className="kh-user-role">{user.role}</span>
+          </p>
+          <div role="menu">
+            {onSwitchUser && (
+              <button type="button" role="menuitem" autoFocus onClick={pick(onSwitchUser)}>
+                {i18n.t("shell.switchUser")}
+              </button>
+            )}
+            {onSignOut && (
+              <button type="button" role="menuitem" autoFocus={!onSwitchUser} onClick={pick(onSignOut)}>
+                {i18n.t("shell.signOut")}
+              </button>
+            )}
+          </div>
         </div>
       )}
     </div>
@@ -202,6 +225,7 @@ function UserMenu({ user, onSwitchUser, onSignOut }: { user: { name: string; rol
 
 export function Header({ site, nav, active, onNavigate, breadcrumb = [], user, onSwitchUser, onSignOut, timeZone, now: fixedNow, onOpenAlarms, onAck }: HeaderProps) {
   const i18n = useI18n();
+  const compact = useCompact();
   const { alarms, counts, loaded, error } = useAlarms();
   const now = useNow(fixedNow);
   const locale = i18n.locale.get();
@@ -219,21 +243,23 @@ export function Header({ site, nav, active, onNavigate, breadcrumb = [], user, o
           </div>
         </div>
 
-        <nav className="kh-nav" aria-label={i18n.t("shell.mainNav")}>
-          {nav.map((item) => {
-            const current = item.id === active;
-            const props = { className: `kh-nav-item${current ? " kh-nav-item--active" : ""}`, ...(current ? { "aria-current": "page" as const } : {}) };
-            return onNavigate ? (
-              <button key={item.id} type="button" {...props} onClick={() => onNavigate(item.id)}>
-                {item.label}
-              </button>
-            ) : (
-              <a key={item.id} href={item.href ?? `#${item.id}`} {...props}>
-                {item.label}
-              </a>
-            );
-          })}
-        </nav>
+        {!compact && (
+          <nav className="kh-nav" aria-label={i18n.t("shell.mainNav")}>
+            {nav.map((item) => {
+              const current = item.id === active;
+              const props = { className: `kh-nav-item${current ? " kh-nav-item--active" : ""}`, ...(current ? { "aria-current": "page" as const } : {}) };
+              return onNavigate ? (
+                <button key={item.id} type="button" {...props} onClick={() => onNavigate(item.id)}>
+                  {item.label}
+                </button>
+              ) : (
+                <a key={item.id} href={item.href ?? `#${item.id}`} {...props}>
+                  {item.label}
+                </a>
+              );
+            })}
+          </nav>
+        )}
 
         <div className="kh-summary" role="group" aria-label={i18n.t("shell.alarmSummary")}>
           {([1, 2, 3] as AlarmPriority[]).map((p) => {
@@ -272,18 +298,20 @@ export function Header({ site, nav, active, onNavigate, breadcrumb = [], user, o
       </div>
 
       <div className="kh-header-strip">
-        <nav className="kh-crumbs" aria-label={i18n.t("shell.breadcrumb")}>
-          {breadcrumb.map((c, i) => (
-            <span key={`${i}-${c.label}`} className="kh-crumb">
-              {i > 0 && (
-                <span className="kh-crumb-sep" aria-hidden="true">
-                  ›
-                </span>
-              )}
-              {c.href && i < breadcrumb.length - 1 ? <a href={c.href}>{c.label}</a> : <span {...(i === breadcrumb.length - 1 ? { "aria-current": "page" as const } : {})}>{c.label}</span>}
-            </span>
-          ))}
-        </nav>
+        {!compact && (
+          <nav className="kh-crumbs" aria-label={i18n.t("shell.breadcrumb")}>
+            {breadcrumb.map((c, i) => (
+              <span key={`${i}-${c.label}`} className="kh-crumb">
+                {i > 0 && (
+                  <span className="kh-crumb-sep" aria-hidden="true">
+                    ›
+                  </span>
+                )}
+                {c.href && i < breadcrumb.length - 1 ? <a href={c.href}>{c.label}</a> : <span {...(i === breadcrumb.length - 1 ? { "aria-current": "page" as const } : {})}>{c.label}</span>}
+              </span>
+            ))}
+          </nav>
+        )}
         <div className="kh-banner" aria-live="polite" aria-label={i18n.t("shell.latestAlarm")}>
           {latest ? (
             <>
@@ -303,7 +331,7 @@ export function Header({ site, nav, active, onNavigate, breadcrumb = [], user, o
               {i18n.t("shell.ack")}
             </button>
           )}
-          {onOpenAlarms && (
+          {onOpenAlarms && !compact && (
             <button type="button" className="kh-strip-link" onClick={onOpenAlarms}>
               {i18n.t("shell.alarmList")}
             </button>
@@ -324,46 +352,21 @@ export function roleKey(roles: ReadonlySet<string>): string {
 
 // ── Footer ────────────────────────────────────────────────────────────────
 
-const CONNECTIVITY: Record<ConnectionState, Connectivity> = { online: "online", offline: "offline", connecting: "unknown", idle: "unknown" };
-
-export interface FooterProps {
-  /** Agent heartbeats (from `hmi.agents`). */
-  agents?: ReadonlyMap<string, Heartbeat>;
-  /** Site/leaf heartbeats (from `hmi.sites`). */
-  sites?: ReadonlyMap<string, Heartbeat>;
+export interface FooterProps extends HealthSources {
   /** Extra items on the right: theme, language, version. */
   children?: ReactNode;
 }
 
-function worst(beats: readonly Heartbeat[]): Connectivity {
-  if (beats.some((b) => b.status === "offline")) return "offline";
-  if (beats.some((b) => b.status === "unknown")) return "unknown";
-  return "online";
-}
-
-export function Footer({ agents, sites, children }: FooterProps) {
-  const i18n = useI18n();
-  const connection = useConnection();
-  const agentList = agents ? [...agents.values()] : [];
-  const siteList = sites ? [...sites.values()] : [];
+export function Footer({ children, ...sources }: FooterProps) {
+  const health = useHealth(sources);
   return (
     <footer className="kh-footer">
-      <span className="kh-footer-item">
-        <StatusDot status={CONNECTIVITY[connection]} />
-        {i18n.t("shell.api", { state: i18n.t(`connection.${connection}`) })}
-      </span>
-      {agentList.length > 0 && (
-        <span className="kh-footer-item">
-          <StatusDot status={worst(agentList)} />
-          {i18n.t("shell.agents", { online: agentList.filter((a) => a.status === "online").length, total: agentList.length })}
+      {health.map((h) => (
+        <span key={h.id} className="kh-footer-item">
+          <StatusDot status={h.status} />
+          {h.text}
         </span>
-      )}
-      {siteList.length > 0 && (
-        <span className="kh-footer-item">
-          <StatusDot status={worst(siteList)} />
-          {i18n.t("shell.sites", { state: i18n.t(`heartbeat.${worst(siteList)}`) })}
-        </span>
-      )}
+      ))}
       <span className="kh-footer-spacer" />
       {children}
     </footer>
