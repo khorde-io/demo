@@ -11,6 +11,7 @@
 
 import { networkBuilder, pointId, type Network } from "@khorde/hmi-core";
 import type { Bay, Plant } from "@khorde/demo-plant";
+import { plant as demoPlant } from "../plant.ts";
 
 /** Nodes of a bay: `<bay>.mid` between its switches and `<bay>.out` past its breaker. */
 export const mid = (bay: Bay) => `${bay.id}.mid`;
@@ -50,3 +51,6 @@ export function buildNetwork(plant: Plant): Network {
   }
   return net.build();
 }
+
+/** The demo plant's wiring, shared by the single-line and the bay list. */
+export const network = buildNetwork(demoPlant);

@@ -21,3 +21,9 @@ export const AGENT_OF = new Map(plant.points.map((p) => [p.equipment, p.agent]))
 export const alarmPrefix = (equipment: string) => `${equipment.replace(/^vds\./, "").replace(/\./g, "_")}_`;
 
 export const turbinesOf = (feederBay: string) => plant.turbines.filter((t) => t.feeder === feederBay);
+
+/** The turbines of a feeder as one label, "WTG 01–06". */
+export function turbineRange(feederBay: string): string {
+  const turbines = turbinesOf(feederBay);
+  return `${turbines[0]?.label ?? ""}–${turbines.at(-1)?.label.replace(/^WTG /, "") ?? ""}`;
+}

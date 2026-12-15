@@ -1,0 +1,9 @@
+/* A drawing larger than the display: it scrolls, and the zoom buttons float over its corner. */
+
+.kh-panzoom { position: relative; height: 100%; min-height: 0; }
+/* One finger pans; the browser leaves the pinch to us. */
+.kh-panzoom-view { height: 100%; box-sizing: border-box; display: flex; overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
+.kh-panzoom-content { flex: none; margin: auto; padding-bottom: 60px; }
+.kh-panzoom-controls { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 8px; }
+.kh-panzoom-controls .kh-btn { min-width: 44px; min-height: 44px; background: var(--proc-surface-2); }
+.kh-panzoom-controls .kh-btn[aria-disabled="true"] { color: var(--text-label); cursor: default; }

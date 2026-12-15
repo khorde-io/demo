@@ -68,6 +68,12 @@ export const reactMessages = {
     energized: "energized",
     deEnergized: "de-energized",
   },
+  panZoom: {
+    label: "Zoom",
+    in: "Zoom in",
+    out: "Zoom out",
+    whole: "Show all",
+  },
   filterBar: {
     toggle: "Filters",
     toggleActive: "Filters ({count} on)",

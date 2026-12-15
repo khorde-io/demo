@@ -73,13 +73,17 @@ hub): no violations on any of the 13 views.**
   focus back to its button.
 - The lists keep their table roles in the markup, because drawing rows as cards
   would otherwise drop them. The filter button says how many filters are on.
+- On a small display every bay and transformer is also a row in a list, so the
+  substation can be read and operated without the drawing. The drawing zooms by
+  pinch, by Ctrl and wheel, and by buttons.
+- A faceplate gives the focus back to what opened it.
 - Regular buttons and menu items are 44 px tall (`--hmi-target-min`). The
   compact command buttons in faceplate lists are 32 px, above WCAG 2.2's
   24 px minimum (2.5.8).
 
 ## Known limits
 
-- The single-line drawing is one SVG scaled to fit. At small widths its text
-  gets small; it's designed for a 1920 × 1080 operator display.
+- The single-line drawing is one SVG scaled to fit, designed for a 1920 × 1080
+  operator display. On a narrower one that isn't compact its text gets small.
 - Screen reader testing has been with the browser's accessibility tree and
   axe, not yet with NVDA or VoiceOver on a full shift scenario.
